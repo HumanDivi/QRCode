@@ -82,11 +82,7 @@
 
   /* ---------- payload ---------- */
   function fieldsFor(typeId) {
-    if (!state.fields[typeId]) {
-      var t = P.byId(typeId), o = {};
-      t.fields.forEach(function (fd) { if (fd.value != null) o[fd.id] = fd.value; });
-      state.fields[typeId] = o;
-    }
+    if (!state.fields[typeId]) state.fields[typeId] = P.defaults(typeId);
     return state.fields[typeId];
   }
   // split one CSV line into (name, rest) honouring "quoted, values"
@@ -110,13 +106,6 @@
     if (rest.length > 1 && rest[0] === '"' && rest[rest.length - 1] === '"') rest = rest.slice(1, -1).replace(/""/g, '"');
     return { name: name.trim(), content: rest };
   }
-  function looksLike(kind, s) {
-    s = s.trim();
-    if (kind === 'url') return /^\S+\.\S+$/.test(s) || /^[a-z][a-z0-9+.-]*:\/\//i.test(s);
-    if (kind === 'email') return /^[^\s@]+@[^\s@]+$/.test(s);
-    if (kind === 'phone') return /^\+?[\d\s().-]{5,}$/.test(s);
-    return !!s;
-  }
   function bulkItems() {
     var raw = $('bulk-input').value.split(/\r?\n/);
     var named = $('bulk-named') && $('bulk-named').checked;
@@ -131,11 +120,8 @@
         if (sp) { name = sp.name; content = sp.content; }
       }
       if (!content) return;
-      var payload = content;
-      if (kind === 'url') payload = P.normalizeUrl(content);
-      if (kind === 'phone') payload = 'tel:' + content.replace(/[^\d+]/g, '');
-      if (kind === 'email') payload = 'mailto:' + content;
-      items.push({ name: name, content: content, payload: payload });
+      var payload = P.fromLine(kind, content);
+      if (payload) items.push({ name: name, content: content, payload: payload });
     });
     return items.slice(0, 500);
   }
@@ -144,7 +130,7 @@
       var items = bulkItems();
       return items.length ? items[0].payload : 'https://example.com';
     }
-    return P.byId(state.type).build(fieldsFor(state.type));
+    return P.payload(state.type, fieldsFor(state.type));
   }
   function effectiveEc() {
     return D.effectiveEc(state.design);
@@ -490,16 +476,6 @@
 
     buildTemplates();
   }
-  function sanitizeFields(type, raw) {
-    var out = {};
-    if (!raw || typeof raw !== 'object') return out;
-    P.byId(type).fields.forEach(function (fd) {
-      var v = raw[fd.id];
-      if (fd.type === 'checkbox') out[fd.id] = v === true;
-      else if (typeof v === 'string' || typeof v === 'number') out[fd.id] = String(v).slice(0, 4000);
-    });
-    return out;
-  }
   function buildTemplates() {
     var el = $('templates');
     el.innerHTML = '';
@@ -669,8 +645,7 @@
 
   /* ---------- downloads ---------- */
   function slug() {
-    var p = lastPayload.replace(/^(https?:\/\/|mailto:|tel:|SMSTO:|WIFI:T:\w+;S:)/i, '');
-    return (state.type + '-' + p).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'qr';
+    return P.fileName(state.type, fieldsFor(state.type));
   }
   function exportCanvas(flatten) {
     var c = R.toCanvas(lastModel, renderOpts(), state.exportSize, logoImg);
@@ -786,7 +761,7 @@
   function applySaved(type, fields, design) {
     if (type && P.byId(type).id === type) {
       state.type = type;
-      state.fields[type] = sanitizeFields(type, fields);
+      state.fields[type] = P.sanitizeFields(type, fields);
     }
     if (design) state.design = D.sanitize(design);
   }
@@ -812,7 +787,7 @@
       var s = JSON.parse(localStorage.getItem(LS_STATE) || 'null');
       if (!s) return;
       state.fields = {};
-      P.TYPES.forEach(function (t) { if (s.fields && s.fields[t.id]) state.fields[t.id] = sanitizeFields(t.id, s.fields[t.id]); });
+      P.TYPES.forEach(function (t) { if (s.fields && s.fields[t.id]) state.fields[t.id] = P.sanitizeFields(t.id, s.fields[t.id]); });
       if (s.type) state.type = P.byId(s.type).id;
       if (s.design) state.design = D.sanitize(s.design);
       if ([512, 1024, 2048, 4096].indexOf(+s.exportSize) >= 0) state.exportSize = +s.exportSize;
@@ -827,23 +802,12 @@
     }
     try { localStorage.removeItem(LS_HIST); } catch (e) { /* ignore */ }
   }
-  function label() {
-    var f = fieldsFor(state.type);
-    switch (state.type) {
-      case 'url': try { return new URL(lastPayload).hostname.replace(/^www\./, ''); } catch (e) { return lastPayload; }
-      case 'wifi': return 'WiFi: ' + f.ssid;
-      case 'vcard': return [f.first, f.last].filter(Boolean).join(' ') || f.org;
-      case 'email': return f.to;
-      case 'event': return f.summary;
-      default: return lastPayload.replace(/^[a-z]+:/i, '').slice(0, 30);
-    }
-  }
   function addHistory() {
     if (state.mode !== 'single' || !lastModel) return;
     var thumb = R.toCanvas(lastModel, renderOpts(), 160, logoImg).toDataURL('image/png');
     var design = state.design;
     if (design.logo.kind === 'upload' && design.logo.src.length > 250000) design = D.portable(design);
-    var entry = { id: Date.now(), type: state.type, label: label(), payload: lastPayload, fields: JSON.parse(JSON.stringify(fieldsFor(state.type))), design: design, thumb: thumb };
+    var entry = { id: Date.now(), type: state.type, label: P.label(state.type, fieldsFor(state.type)), payload: lastPayload, fields: JSON.parse(JSON.stringify(fieldsFor(state.type))), design: design, thumb: thumb };
     var h = getHistory().filter(function (x) { return !(x.payload === entry.payload && JSON.stringify(x.design) === JSON.stringify(entry.design)); });
     h.unshift(entry);
     setHistory(h.slice(0, 16));
@@ -912,7 +876,7 @@
           var sp = splitNamed(l.trim());
           if (!sp || !sp.name || !sp.content) return false;
           // the name part must not itself look like the content (e.g. "example.com/?q=40.7,-73.9")
-          return sp.name.length <= 60 && !looksLike(kind, sp.name) && !/[\/:@?]/.test(sp.name) && looksLike(kind, sp.content);
+          return sp.name.length <= 60 && !P.looksLike(kind, sp.name) && !/[\/:@?]/.test(sp.name) && P.looksLike(kind, sp.content);
         });
       }
       schedule();

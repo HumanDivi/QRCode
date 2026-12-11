@@ -55,7 +55,7 @@ npm test
 | Path | What it does |
 |---|---|
 | `index.html`, `css/styles.css` | Page and styles |
-| `js/payloads.js` | Form fields and the exact text each content type encodes (WIFI:, vCard 3.0, mailto:, SMSTO:, iCalendar, BIP21, EIP-681…) |
+| `js/payloads.js` | The Content type module: each type's form fields, field checks, the exact text it encodes (WIFI:, vCard 3.0, mailto:, SMSTO:, iCalendar, BIP21, EIP-681…), history label, file name and bulk line. No DOM. |
 | `js/design.js` | The Design module: defaults, the catalogue of styles, limits, sanitising, named changes (template, preset, logo, frame label) and derived values (error correction, render options, share-link form). No DOM. |
 | `js/render.js` | Styled rendering: one geometry model drawn as SVG and on canvas |
 | `js/export.js` | Dependency-free ZIP and PDF writers |
