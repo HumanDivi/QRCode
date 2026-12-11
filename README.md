@@ -10,12 +10,13 @@ Many "free" QR generators create *dynamic* codes that point at their own redirec
 
 ## Features
 
-- **11 content types:** website, text, WiFi, contact card (vCard), email, SMS, phone call, WhatsApp, location, calendar event, crypto payment (BTC, ETH, LTC, BCH)
+- **15 content types:** website, text, WiFi, contact card (vCard), email, SMS, phone call, WhatsApp, location, calendar event, crypto payment (BTC, ETH, LTC, BCH), app store link (App Store or Google Play), social profile (Instagram, TikTok, YouTube, LinkedIn, X and more), PayPal.Me payment and UPI payment (India)
 - **Design:** 8 one-click styles, color presets, any code/background color, linear or radial gradients, transparent background, separate corner colors
 - **Shapes:** 7 dot styles (square, rounded, dots, classy, tiny, lines, diamond) and 5 corner frame and 4 corner center styles
 - **Logo:** upload your own (PNG, JPG, SVG, WebP) or pick a built-in icon; size slider, hide dots behind it, optional white box. Error correction goes to High automatically.
 - **Frames:** label below, label above, outline, or button, with your own text ("SCAN ME", "MENU", "FREE WIFI"…) and colors
-- **Downloads:** PNG, SVG (vector), JPG, PDF at 512 to 4096 px; copy image to clipboard; native share on phones
+- **Downloads:** PNG, SVG (vector), JPG, PDF; copy image to clipboard; native share on phones
+- **Exact sizes:** type any size from 64 to 6000 px, or choose a print size in cm or inches at 72 to 600 DPI. The DPI is saved inside PNG, JPG and PDF files, print-mode SVGs carry their physical size, and you're warned if a print would be too small to scan.
 - **Built-in test scan:** every preview is decoded in the browser, with warnings for low contrast, inverted colors and a too-small quiet zone
 - **Share links:** copy a link that reopens the same code and design for someone else
 - **Recent codes:** the last 16 codes you downloaded or shared are kept on your device
@@ -58,7 +59,8 @@ npm test
 | `js/payloads.js` | The Content type module: each type's form fields, field checks, the exact text it encodes (WIFI:, vCard 3.0, mailto:, SMSTO:, iCalendar, BIP21, EIP-681…), history label, file name and bulk line. No DOM. |
 | `js/design.js` | The Design module: defaults, the catalogue of styles, limits, sanitising, named changes (template, preset, logo, frame label) and derived values (error correction, render options, share-link form). No DOM. |
 | `js/render.js` | Styled rendering: one geometry model drawn as SVG and on canvas |
-| `js/export.js` | Dependency-free ZIP and PDF writers |
+| `js/export.js` | Dependency-free ZIP and PDF writers, and DPI metadata for PNG and JPG |
+| `js/output.js` | Download size: exact pixels, or print size in cm/inches at a DPI |
 | `js/app.js` | UI state, live preview, test scan, downloads, share links, history, bulk |
 | `js/pwa.js`, `sw.js`, `manifest.webmanifest` | Install button, offline cache and app manifest |
 | `tests/` | Node tests (`npm test`) |

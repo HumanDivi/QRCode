@@ -2,6 +2,7 @@
 (function () {
   'use strict';
 
+  var O = window.QROutput;
   var P = window.QRPayloads, R = window.QRRender, X = window.QRExport, D = window.QRDesign;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -18,6 +19,10 @@
     pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
     calendar: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4',
     coin: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 8h4a2 2 0 0 1 0 4h-4h4.5a2 2 0 0 1 0 4h-4.5zM9.5 8v8M11 6.5V8M11 16v1.5',
+    app: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6',
+    social: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1',
+    wallet: 'M4 7a2 2 0 0 1 2-2h12v4M4 7v10a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2zM16 14h.01',
+    rupee: 'M7 4h10M7 8.5h10M7 4h3.5a4.5 4.5 0 0 1 0 9H7l8 7',
     heart: 'M12 20s-7.5-4.8-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.2 12 20 12 20z',
     star: 'M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z',
     play: 'M8.5 5.5v13l10-6.5z',
@@ -39,7 +44,7 @@
     type: 'url',
     fields: {},
     design: D.defaults(), // always valid: only ever replaced by QRDesign functions
-    exportSize: 1024,
+    output: O.defaults(), // download size; always valid: only ever replaced by QROutput functions
     tab: 'colors'
   };
 
@@ -191,6 +196,7 @@
     setDownloadsEnabled(true);
     updateMeta();
     updateWarnings();
+    syncOutputUI();
     setScan('wait', 'Checking that it scans…');
     clearTimeout(scanTimer);
     scanTimer = setTimeout(scanCheck, 160);
@@ -238,6 +244,9 @@
     if (R.luminance(d.fg) > R.luminance(bg)) msgs.push('Light code on a dark background is "inverted". Many phones read it, but some scanners can\'t.');
     if (d.transparent) msgs.push('Transparent background: place it on a light surface so the code stays readable.');
     if (d.margin < 2) msgs.push('A very small quiet zone can make the code hard to scan if it touches other graphics.');
+    var across = lastModel.n + 2 * d.margin, o = state.output;
+    if (O.tooSmallToPrint(o, across)) msgs.push('Printed at ' + o.size + ' ' + o.unit + ' this code\'s dots are very small. Print it at least ' + O.minPrintWidth(o, across) + ' ' + o.unit + ' wide so phones can read it.');
+    if (O.clamped(o)) msgs.push('That print size at ' + o.dpi + ' DPI needs more than ' + O.LIMITS.px.max + ' pixels, so the image is capped at ' + O.LIMITS.px.max + ' px. Use SVG or PDF, or a lower DPI, for full sharpness.');
     if (msgs.length) {
       $('warn').innerHTML = msgs.map(function (s) { return '<div>⚠ ' + escHtml(s) + '</div>'; }).join('');
       $('warn').classList.remove('hidden');
@@ -341,6 +350,12 @@
         if (fd.placeholder) input.placeholder = fd.placeholder;
         input.value = vals[fd.id] != null ? vals[fd.id] : '';
         wrap.appendChild(input);
+        if (fd.hint) {
+          var hint = document.createElement('p');
+          hint.className = 'hint';
+          hint.textContent = fd.hint;
+          wrap.appendChild(hint);
+        }
         if (fd.secret) {
           var note = document.createElement('p');
           note.className = 'hint';
@@ -548,8 +563,7 @@
     $('ec').value = d.ec;
     $('margin').value = d.margin;
     $('margin-out').textContent = d.margin;
-    $('export-size').value = state.exportSize;
-    $('bulk-size').value = Math.min(2048, state.exportSize);
+    $('transparent-quick').checked = d.transparent;
     [['dot-styles', d.dotStyle], ['eye-frames', d.eyeFrame], ['eye-balls', d.eyeBall], ['frame-styles', d.frame.style],
      ['logo-icons', d.logo.kind === 'icon' ? d.logo.icon : null]].forEach(function (p) {
       Array.prototype.forEach.call($(p[0]).children, function (b) {
@@ -585,8 +599,11 @@
     $('frame-text').oninput = function () { setKey('frame.text', this.value); schedule(); };
     $('ec').onchange = function () { setKey('ec', this.value); schedule(); };
     $('margin').oninput = function () { setKey('margin', +this.value); $('margin-out').textContent = this.value; schedule(); };
-    $('export-size').onchange = function () { state.exportSize = +this.value; $('bulk-size').value = Math.min(2048, state.exportSize); autosave(); };
-    $('bulk-size').onchange = function () { state.exportSize = +this.value; $('export-size').value = this.value; autosave(); };
+    $('transparent-quick').onchange = function () { $('transparent').checked = this.checked; $('transparent').dispatchEvent(new Event('change')); };
+    $('goto-advanced').onclick = function () {
+      document.querySelector('.dtab[data-tab="advanced"]').click();
+      $('design-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
     $('reset-design').onclick = function () {
       state.design = D.defaults();
       designChanged();
@@ -654,7 +671,7 @@
     return P.fileName(state.type, fieldsFor(state.type));
   }
   function exportCanvas(flatten) {
-    var c = R.toCanvas(lastModel, renderOpts(), state.exportSize, logoImg);
+    var c = R.toCanvas(lastModel, renderOpts(), O.pixels(state.output), logoImg);
     if (!flatten) return c;
     var f = document.createElement('canvas');
     f.width = c.width; f.height = c.height;
@@ -664,23 +681,43 @@
     return f;
   }
   function toBlob(canvas, type, q) {
-    return new Promise(function (res) { canvas.toBlob(res, type, q); });
+    return new Promise(function (res, rej) {
+      canvas.toBlob(function (b) {
+        if (b) return res(b);
+        toast('That size is too large for this device. Try a smaller size.');
+        rej(new Error('canvas too large'));
+      }, type, q);
+    });
+  }
+  // PNG/JPG with the print resolution recorded inside, so print apps size them correctly.
+  function imageBlob(flatten, type) {
+    return toBlob(exportCanvas(flatten), type, 0.95).then(function (b) { return b.arrayBuffer(); }).then(function (ab) {
+      var bytes = new Uint8Array(ab), dpi = state.output.dpi;
+      bytes = type === 'image/png' ? X.withPngDpi(bytes, dpi) : X.withJpegDpi(bytes, dpi);
+      return new Blob([bytes], { type: type });
+    });
+  }
+  function heightRatio() {
+    var L = R.layout(lastModel, renderOpts(), 1000);
+    return L.H / L.T;
   }
   function bindDownloads() {
     $('dl-png').onclick = function () {
       flush();
       if (!lastModel) return;
-      toBlob(exportCanvas(false), 'image/png').then(function (b) { X.download(b, 'qr-' + slug() + '.png'); saved('PNG'); });
+      imageBlob(false, 'image/png').then(function (b) { X.download(b, 'qr-' + slug() + '.png'); saved('PNG'); }, function () {});
     };
     $('dl-jpg').onclick = function () {
       flush();
       if (!lastModel) return;
-      toBlob(exportCanvas(true), 'image/jpeg', 0.95).then(function (b) { X.download(b, 'qr-' + slug() + '.jpg'); saved('JPG'); });
+      imageBlob(true, 'image/jpeg').then(function (b) { X.download(b, 'qr-' + slug() + '.jpg'); saved('JPG'); }, function () {});
     };
     $('dl-svg').onclick = function () {
       flush();
       if (!lastModel) return;
-      var svg = R.toSVG(lastModel, renderOpts(), state.exportSize);
+      var svg = R.toSVG(lastModel, renderOpts(), O.pixels(state.output));
+      var phys = O.svgSize(state.output, heightRatio());
+      if (phys) svg = svg.replace(/^<svg([^>]*?) width="[^"]*" height="[^"]*"/, '<svg$1 width="' + phys.width + '" height="' + phys.height + '"');
       X.download(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + svg], { type: 'image/svg+xml' }), 'qr-' + slug() + '.svg');
       saved('SVG');
     };
@@ -689,7 +726,7 @@
       if (!lastModel) return;
       var c = exportCanvas(true);
       var bytes = X.dataUrlToBytes(c.toDataURL('image/jpeg', 0.95));
-      X.download(X.makePdf(bytes, c.width, c.height, 4), 'qr-' + slug() + '.pdf');
+      X.download(X.makePdf(bytes, c.width, c.height, O.inches(state.output)), 'qr-' + slug() + '.pdf');
       saved('PDF');
     };
     $('copy-img').onclick = function () {
@@ -722,9 +759,56 @@
         } else {
           copyText(shareUrl()).then(function () { toast('Sharing isn\'t supported here, so the link was copied instead'); });
         }
-      });
+      }, function () {});
     };
   }
+  /* ---------- download size ---------- */
+  function setOutput(patch) {
+    state.output = O.update(state.output, patch);
+    syncOutputUI();
+    if (lastModel) { $('warn').classList.add('hidden'); updateWarnings(); }
+    autosave();
+  }
+  function syncOutputUI() {
+    var o = state.output;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-size-mode]'), function (b) {
+      b.setAttribute('aria-checked', b.dataset.sizeMode === o.mode);
+    });
+    $('size-px').classList.toggle('hidden', o.mode !== 'px');
+    $('size-print').classList.toggle('hidden', o.mode !== 'print');
+    if (document.activeElement !== $('px-input')) $('px-input').value = o.px;
+    if (document.activeElement !== $('print-size')) $('print-size').value = o.size;
+    $('print-unit').value = o.unit;
+    $('print-dpi').value = o.dpi;
+    buildChips($('px-chips'), O.PRESETS.px, function (v) { return v + ' px'; }, o.mode === 'px' ? o.px : null, function (v) { setOutput({ px: v }); });
+    buildChips($('print-chips'), O.PRESETS[o.unit], function (v) { return v + ' ' + o.unit; }, o.mode === 'print' ? o.size : null, function (v) { setOutput({ size: v }); });
+    $('size-out').textContent = lastModel ? O.describe(o, heightRatio()) : O.describe(o, 1);
+  }
+  function buildChips(el, values, label, current, pick) {
+    el.innerHTML = '';
+    values.forEach(function (v) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = label(v);
+      b.setAttribute('aria-pressed', v === current);
+      b.onclick = function () { pick(v); };
+      el.appendChild(b);
+    });
+  }
+  function bindOutput() {
+    $('print-dpi').innerHTML = O.LIMITS.dpi.map(function (d) { return '<option value="' + d + '">' + d + ' DPI</option>'; }).join('');
+    $('px-input').min = O.LIMITS.px.min; $('px-input').max = O.LIMITS.px.max;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-size-mode]'), function (b) {
+      b.onclick = function () { setOutput({ mode: b.dataset.sizeMode }); };
+    });
+    // apply typed numbers as they change, but only re-format the box when the person leaves it
+    $('px-input').oninput = function () { if (+this.value >= O.LIMITS.px.min) setOutput({ px: +this.value }); };
+    $('px-input').onchange = function () { setOutput({ px: +this.value || O.LIMITS.px.dflt }); this.value = state.output.px; };
+    $('print-size').oninput = function () { if (+this.value > 0) setOutput({ size: +this.value }); };
+    $('print-size').onchange = function () { setOutput({ size: +this.value }); this.value = state.output.size; };
+    $('print-unit').onchange = function () { setOutput({ unit: this.value }); $('print-size').value = state.output.size; };
+    $('print-dpi').onchange = function () { setOutput({ dpi: +this.value }); };
+  }
+
   function saved(fmt) { toast(fmt + ' downloaded'); addHistory(); }
   function copyText(t) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).catch(fallback);
@@ -786,11 +870,11 @@
     saveTimer = setTimeout(function () {
       var fields = savedFields();
       try {
-        localStorage.setItem(LS_STATE, JSON.stringify({ type: state.type, fields: fields, design: state.design, exportSize: state.exportSize }));
+        localStorage.setItem(LS_STATE, JSON.stringify({ type: state.type, fields: fields, design: state.design, output: state.output }));
       } catch (e) {
         try {
           var d = D.portable(state.design);
-          localStorage.setItem(LS_STATE, JSON.stringify({ type: state.type, fields: fields, design: d, exportSize: state.exportSize }));
+          localStorage.setItem(LS_STATE, JSON.stringify({ type: state.type, fields: fields, design: d, output: state.output }));
         } catch (e2) { /* storage full or blocked */ }
       }
     }, 300);
@@ -803,7 +887,7 @@
       P.TYPES.forEach(function (t) { if (s.fields && s.fields[t.id]) state.fields[t.id] = P.withoutSecrets(t.id, s.fields[t.id]); });
       if (s.type) state.type = P.byId(s.type).id;
       if (s.design) state.design = D.sanitize(s.design);
-      if ([512, 1024, 2048, 4096].indexOf(+s.exportSize) >= 0) state.exportSize = +s.exportSize;
+      state.output = O.sanitize(s.output != null ? s.output : s.exportSize); // exportSize: saved by older versions
     } catch (e) { /* ignore */ }
   }
   function getHistory() {
@@ -932,7 +1016,7 @@
     var items = bulkItems();
     var st = $('bulk-status');
     if (!items.length) { st.textContent = 'Add at least one line first.'; return; }
-    var fmt = $('bulk-format').value, size = +$('bulk-size').value, opts = renderOpts(), ec = effectiveEc();
+    var fmt = $('bulk-format').value, size = O.pixels(state.output), opts = renderOpts(), ec = effectiveEc();
     var files = [], failed = [], used = {}, i = 0;
     $('bulk-go').disabled = true;
     st.innerHTML = '<div>Making ' + items.length + ' QR codes…</div><div class="bar"><i></i></div>';
@@ -958,7 +1042,8 @@
             files.push({ name: fn, data: new TextEncoder().encode(R.toSVG(model, opts, size)) });
           } else {
             jobs.push(toBlob(R.toCanvas(model, opts, size, logoImg), 'image/png').then(function (b) { return b.arrayBuffer(); })
-              .then(function (ab) { files.push({ name: fn, data: new Uint8Array(ab), idx: idx }); }));
+              .then(function (ab) { files.push({ name: fn, data: X.withPngDpi(new Uint8Array(ab), state.output.dpi), idx: idx }); },
+                function () { failed.push(it.content + ' (too large to render)'); }));
           }
         })(items[i], i);
       }
@@ -1000,6 +1085,7 @@
   buildDesignControls();
   bindDesign();
   bindDownloads();
+  bindOutput();
   bindBulk();
   syncDesignUI();
   renderHistory();

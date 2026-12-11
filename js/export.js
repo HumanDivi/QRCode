@@ -112,6 +112,37 @@
     return new Blob(parts, { type: 'application/pdf' });
   }
 
+  // Record the print resolution in the file so print and design apps size it correctly.
+  // PNG: a pHYs chunk (pixels per metre) right after IHDR.
+  function withPngDpi(bytes, dpi) {
+    if (bytes.length < 33 || bytes[12] !== 0x49 || bytes[13] !== 0x48) return bytes; // not IHDR first
+    var ppm = Math.round(dpi / 0.0254);
+    var chunk = new Uint8Array(21);
+    var dv = new DataView(chunk.buffer);
+    dv.setUint32(0, 9);
+    chunk.set([0x70, 0x48, 0x59, 0x73], 4); // "pHYs"
+    dv.setUint32(8, ppm);
+    dv.setUint32(12, ppm);
+    chunk[16] = 1; // unit: metre
+    dv.setUint32(17, crc32(chunk.subarray(4, 17)));
+    var out = new Uint8Array(bytes.length + 21);
+    out.set(bytes.subarray(0, 33), 0);
+    out.set(chunk, 33);
+    out.set(bytes.subarray(33), 54);
+    return out;
+  }
+  // JPEG: the density fields of the JFIF header, when the encoder wrote one.
+  function withJpegDpi(bytes, dpi) {
+    var isJfif = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && bytes[3] === 0xe0 &&
+      bytes[6] === 0x4a && bytes[7] === 0x46 && bytes[8] === 0x49 && bytes[9] === 0x46 && bytes[10] === 0;
+    if (!isJfif) return bytes;
+    var out = new Uint8Array(bytes);
+    out[13] = 1; // units: dots per inch
+    out[14] = (dpi >> 8) & 255; out[15] = dpi & 255;
+    out[16] = (dpi >> 8) & 255; out[17] = dpi & 255;
+    return out;
+  }
+
   function download(blob, filename) {
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -126,6 +157,8 @@
   global.QRExport = {
     makeZip: makeZip,
     makePdf: makePdf,
+    withPngDpi: withPngDpi,
+    withJpegDpi: withJpegDpi,
     dataUrlToBytes: dataUrlToBytes,
     download: download,
     crc32: crc32

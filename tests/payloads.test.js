@@ -24,7 +24,26 @@ test('each content type encodes the format phones expect', () => {
     ['event', { summary: 'Party', start: '2026-12-20T10:00', allday: true },
       'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nSUMMARY:Party\r\nDTSTART;VALUE=DATE:20261220\r\nDTEND;VALUE=DATE:20261221\r\nEND:VEVENT\r\nEND:VCALENDAR'],
     ['crypto', { coin: 'bitcoin', address: 'bitcoin:bc1qxyz', amount: '0.5', label: 'Tip jar' }, 'bitcoin:bc1qxyz?amount=0.5&label=Tip%20jar'],
-    ['crypto', { coin: 'ethereum', address: '0xAbC', amount: '1.25' }, 'ethereum:0xAbC?value=1250000000000000000']
+    ['crypto', { coin: 'ethereum', address: '0xAbC', amount: '1.25' }, 'ethereum:0xAbC?value=1250000000000000000'],
+    ['app', { store: 'apple', app: 'id310633997' }, 'https://apps.apple.com/app/id310633997'],
+    ['app', { store: 'apple', app: '310633997' }, 'https://apps.apple.com/app/id310633997'],
+    ['app', { store: 'google', app: 'com.whatsapp' }, 'https://play.google.com/store/apps/details?id=com.whatsapp'],
+    ['app', { store: 'google', app: 'play.google.com/store/apps/details?id=com.x' }, 'https://play.google.com/store/apps/details?id=com.x'],
+    ['app', { store: 'google', app: 'not a package' }, ''],
+    ['app', { store: 'apple', app: '12' }, ''],
+    ['social', { network: 'instagram', user: '@nasa' }, 'https://instagram.com/nasa'],
+    ['social', { network: 'tiktok', user: 'nasa' }, 'https://www.tiktok.com/@nasa'],
+    ['social', { network: 'youtube', user: '@NASA' }, 'https://www.youtube.com/@NASA'],
+    ['social', { network: 'linkedin', user: 'jane-doe' }, 'https://www.linkedin.com/in/jane-doe'],
+    ['social', { network: 'x', user: 'https://x.com/nasa' }, 'https://x.com/nasa'],
+    ['social', { network: 'x', user: 'two words' }, ''],
+    ['paypal', { user: 'jdoe' }, 'https://paypal.me/jdoe'],
+    ['paypal', { user: 'https://www.paypal.me/jdoe', amount: '12.50', currency: 'EUR' }, 'https://paypal.me/jdoe/12.5EUR'],
+    ['paypal', { user: 'jdoe', amount: '5' }, 'https://paypal.me/jdoe/5'],
+    ['paypal', { user: 'not ok!' }, ''],
+    ['upi', { vpa: 'shop@okhdfcbank', name: 'Chai & Co', amount: '49', note: 'Order 42' }, 'upi://pay?pa=shop@okhdfcbank&pn=Chai%20%26%20Co&am=49.00&cu=INR&tn=Order%2042'],
+    ['upi', { vpa: 'me@ybl' }, 'upi://pay?pa=me@ybl&cu=INR'],
+    ['upi', { vpa: 'no-at-sign' }, '']
   ];
   for (const [type, fields, expected] of cases) assert.equal(P.payload(type, fields), expected, type);
 });

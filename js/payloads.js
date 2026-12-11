@@ -44,7 +44,7 @@
     u = String(u || '').trim();
     if (!u) return '';
     // only an explicit scheme counts: "example.com:8080/menu" still needs https://
-    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u) && !/^(mailto|tel|sms|smsto|geo|bitcoin|ethereum|litecoin|bitcoincash|data|market):/i.test(u)) {
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u) && !/^(mailto|tel|sms|smsto|geo|bitcoin|ethereum|litecoin|bitcoincash|data|market|upi):/i.test(u)) {
       u = 'https://' + u;
     }
     return u;
@@ -87,6 +87,14 @@
     return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + 'T' +
       pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + '00Z';
   }
+  // "@name", "name" or a full profile link -> the bare handle (or '' if it was a link)
+  function handle(v) {
+    return String(v || '').trim().replace(/^@+/, '').replace(/[\s/?#]+$/, '');
+  }
+  function isLink(v) {
+    v = String(v || '').trim();
+    return /^[a-z][a-z0-9+.-]*:\/\//i.test(v) || /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+\//i.test(v);
+  }
   function query(params) {
     var parts = [];
     Object.keys(params).forEach(function (k) {
@@ -94,6 +102,22 @@
     });
     return parts.length ? '?' + parts.join('&') : '';
   }
+
+  // Profile links for social networks; {u} is the handle without "@".
+  var SOCIAL = [
+    ['instagram', 'Instagram', 'https://instagram.com/{u}'],
+    ['facebook', 'Facebook', 'https://facebook.com/{u}'],
+    ['x', 'X (Twitter)', 'https://x.com/{u}'],
+    ['tiktok', 'TikTok', 'https://www.tiktok.com/@{u}'],
+    ['youtube', 'YouTube', 'https://www.youtube.com/@{u}'],
+    ['linkedin', 'LinkedIn', 'https://www.linkedin.com/in/{u}'],
+    ['threads', 'Threads', 'https://www.threads.net/@{u}'],
+    ['snapchat', 'Snapchat', 'https://www.snapchat.com/add/{u}'],
+    ['pinterest', 'Pinterest', 'https://www.pinterest.com/{u}'],
+    ['telegram', 'Telegram', 'https://t.me/{u}'],
+    ['github', 'GitHub', 'https://github.com/{u}']
+  ];
+  var CURRENCIES = ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'INR', 'JPY', 'CHF', 'SGD', 'NZD', 'BRL', 'MXN'];
 
   var TYPES = [
     {
@@ -288,6 +312,84 @@
       },
       historyLabel: function (f) { return f.coin + ' ' + String(f.address).trim().slice(0, 12); },
       fileName: function (f) { return f.coin; }
+    },
+    {
+      id: 'app', label: 'App store', icon: 'app',
+      fields: [
+        { id: 'store', label: 'Store', type: 'select', options: [['apple', 'Apple App Store (iPhone, iPad, Mac)'], ['google', 'Google Play (Android)']], value: 'apple' },
+        { id: 'app', label: 'App link or ID', type: 'text', required: true, placeholder: 'id310633997, com.whatsapp, or the store link',
+          hint: 'Paste the app\'s store link, or just its ID: the number after "id" in an App Store link, or the package name in a Google Play link. One code can open one store; sending iPhone and Android users to different stores needs a redirect server, which FreeQR doesn\'t use.' }
+      ],
+      build: function (f) {
+        var a = String(f.app || '').trim();
+        if (!a) return '';
+        if (isLink(a)) return normalizeUrl(a);
+        if (f.store === 'google') {
+          return /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/i.test(a) ? 'https://play.google.com/store/apps/details?id=' + a : '';
+        }
+        var id = a.replace(/^id/i, '');
+        return /^\d{5,}$/.test(id) ? 'https://apps.apple.com/app/id' + id : '';
+      },
+      historyLabel: function (f) { return (f.store === 'google' ? 'Google Play ' : 'App Store ') + String(f.app).trim().replace(/^https?:\/\//, '').slice(0, 24); },
+      fileName: function (f) { return f.store + '-' + String(f.app).trim().replace(/^https?:\/\/[^/]+\//, ''); }
+    },
+    {
+      id: 'social', label: 'Social', icon: 'social',
+      fields: [
+        { id: 'network', label: 'Network', type: 'select', options: SOCIAL.map(function (n) { return [n[0], n[1]]; }), value: 'instagram' },
+        { id: 'user', label: 'Username or profile link', type: 'text', required: true, placeholder: '@yourname' }
+      ],
+      build: function (f) {
+        var v = String(f.user || '').trim();
+        if (!v) return '';
+        if (isLink(v)) return normalizeUrl(v);
+        var u = handle(v);
+        if (!u || /[\s/?#]/.test(u)) return '';
+        for (var i = 0; i < SOCIAL.length; i++) if (SOCIAL[i][0] === f.network) return SOCIAL[i][2].replace('{u}', encodeURIComponent(u).replace(/%40/g, '@'));
+        return '';
+      },
+      historyLabel: function (f) {
+        var v = String(f.user).trim();
+        return isLink(v) ? stripScheme(normalizeUrl(v)) : f.network + ' @' + handle(v);
+      },
+      fileName: function (f) { return f.network + '-' + handle(String(f.user).replace(/^https?:\/\/[^/]+\//, '')); }
+    },
+    {
+      id: 'paypal', label: 'PayPal', icon: 'wallet',
+      fields: [
+        { id: 'user', label: 'PayPal.Me name or link', type: 'text', required: true, placeholder: 'yourname',
+          hint: 'Your PayPal.Me name is the part after paypal.me/. Create one free at paypal.me if you don\'t have it.' },
+        { id: 'amount', label: 'Amount (optional)', type: 'number', step: 'any', half: true },
+        { id: 'currency', label: 'Currency', type: 'select', half: true, options: [['', 'Payer chooses']].concat(CURRENCIES.map(function (c) { return [c, c]; })), value: '' }
+      ],
+      build: function (f) {
+        var u = String(f.user || '').trim().replace(/^(https?:\/\/)?(www\.)?paypal\.me\//i, '').replace(/^@/, '').split(/[/?#]/)[0];
+        if (!/^[a-z0-9]{1,20}$/i.test(u)) return '';
+        var amt = decimal(f.amount);
+        return 'https://paypal.me/' + u + (amt && +amt > 0 ? '/' + amt + (f.currency || '') : '');
+      },
+      historyLabel: function (f, p) { return stripScheme(p); },
+      fileName: function (f, p) { return p.replace(/^https:\/\/paypal\.me\//, ''); }
+    },
+    {
+      id: 'upi', label: 'UPI', icon: 'rupee',
+      fields: [
+        { id: 'vpa', label: 'UPI ID', type: 'text', required: true, placeholder: 'name@okhdfcbank', hint: 'Works with Google Pay, PhonePe, Paytm, BHIM and other UPI apps in India.' },
+        { id: 'name', label: 'Payee name', type: 'text', half: true, placeholder: 'Your name or shop' },
+        { id: 'amount', label: 'Amount in ₹ (optional)', type: 'number', step: 'any', half: true },
+        { id: 'note', label: 'Payment note (optional)', type: 'text', placeholder: 'Order 42' }
+      ],
+      build: function (f) {
+        var vpa = String(f.vpa || '').trim().replace(/^upi:\/\/pay\?pa=/i, '');
+        if (!/^[a-z0-9._-]{2,256}@[a-z][a-z0-9.-]{1,63}$/i.test(vpa)) return '';
+        var amt = decimal(f.amount);
+        if (amt && +amt > 0) amt = (+amt).toFixed(2); else amt = '';
+        // NPCI linking spec: pa = payee address, pn = payee name, am = amount, cu = currency, tn = note
+        return 'upi://pay?pa=' + vpa + (f.name ? '&pn=' + encodeURIComponent(f.name.trim()) : '') +
+          (amt ? '&am=' + amt : '') + '&cu=INR' + (f.note ? '&tn=' + encodeURIComponent(f.note.trim()) : '');
+      },
+      historyLabel: function (f) { return 'UPI ' + String(f.vpa).trim(); },
+      fileName: function (f) { return String(f.vpa).trim().replace('@', '-at-'); }
     }
   ];
 
