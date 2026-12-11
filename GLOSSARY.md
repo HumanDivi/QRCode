@@ -10,6 +10,8 @@ The words this codebase uses for its concepts. Use them in code, comments, commi
 
 **Payload**: the exact text encoded into the code, such as `WIFI:T:WPA;S:Home;P:secret;;`. A content type builds it from checked fields, so a crafted share link can't make it build from values its form could never produce.
 
+**Secret field**: a field that goes into the code and share links but is never saved on the device (autosave or recent codes). Today only the WiFi password is secret.
+
 **History label**: the short name a code gets in the recent codes list, such as "WiFi: Home".
 
 **File name**: the download name without its extension, such as `wifi-home`. It never contains a secret like a WiFi password.

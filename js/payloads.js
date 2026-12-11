@@ -118,7 +118,7 @@
       id: 'wifi', label: 'WiFi', icon: 'wifi',
       fields: [
         { id: 'ssid', label: 'Network name (SSID)', type: 'text', placeholder: 'MyHomeWiFi', required: true },
-        { id: 'password', label: 'Password', type: 'text', placeholder: 'WiFi password' },
+        { id: 'password', label: 'Password', type: 'text', placeholder: 'WiFi password', secret: true },
         { id: 'enc', label: 'Security', type: 'select', options: [['WPA', 'WPA / WPA2 / WPA3'], ['WEP', 'WEP'], ['nopass', 'None (open network)']], value: 'WPA' },
         { id: 'hidden', label: 'Hidden network', type: 'checkbox' }
       ],
@@ -323,6 +323,17 @@
     return out;
   }
 
+  // Fields that are fine to keep on the device: the same fields minus secrets (the WiFi password).
+  // A secret still goes into the code and into share links, which the person shares on purpose.
+  function withoutSecrets(typeId, raw) {
+    var f = sanitizeFields(typeId, raw);
+    byId(typeId).fields.forEach(function (fd) { if (fd.secret) delete f[fd.id]; });
+    return f;
+  }
+  function hasSecrets(typeId, raw) {
+    return byId(typeId).fields.some(function (fd) { return fd.secret && raw && raw[fd.id]; });
+  }
+
   function checked(typeId, raw) {
     var f = sanitizeFields(typeId, raw), d = defaults(typeId);
     Object.keys(d).forEach(function (k) { if (!(k in f)) f[k] = d[k]; });
@@ -369,6 +380,8 @@
     byId: byId,
     defaults: defaults,
     sanitizeFields: sanitizeFields,
+    withoutSecrets: withoutSecrets,
+    hasSecrets: hasSecrets,
     payload: payload,
     label: label,
     fileName: fileName,

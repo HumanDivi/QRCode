@@ -341,6 +341,12 @@
         if (fd.placeholder) input.placeholder = fd.placeholder;
         input.value = vals[fd.id] != null ? vals[fd.id] : '';
         wrap.appendChild(input);
+        if (fd.secret) {
+          var note = document.createElement('p');
+          note.className = 'hint';
+          note.textContent = 'Not saved on this device. It goes into the code and share links only.';
+          wrap.appendChild(note);
+        }
       }
       input.id = id;
       input.name = fd.id;
@@ -769,15 +775,22 @@
   /* ---------- autosave + history ---------- */
   var LS_STATE = 'freeqr.state.v1', LS_HIST = 'freeqr.history.v1';
   var saveTimer = 0;
+  // what gets saved on the device: every type's fields, minus secrets such as WiFi passwords
+  function savedFields() {
+    var out = {};
+    Object.keys(state.fields).forEach(function (t) { out[t] = P.withoutSecrets(t, state.fields[t]); });
+    return out;
+  }
   function autosave() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
+      var fields = savedFields();
       try {
-        localStorage.setItem(LS_STATE, JSON.stringify({ type: state.type, fields: state.fields, design: state.design, exportSize: state.exportSize }));
+        localStorage.setItem(LS_STATE, JSON.stringify({ type: state.type, fields: fields, design: state.design, exportSize: state.exportSize }));
       } catch (e) {
         try {
           var d = D.portable(state.design);
-          localStorage.setItem(LS_STATE, JSON.stringify({ type: state.type, fields: state.fields, design: d, exportSize: state.exportSize }));
+          localStorage.setItem(LS_STATE, JSON.stringify({ type: state.type, fields: fields, design: d, exportSize: state.exportSize }));
         } catch (e2) { /* storage full or blocked */ }
       }
     }, 300);
@@ -787,7 +800,7 @@
       var s = JSON.parse(localStorage.getItem(LS_STATE) || 'null');
       if (!s) return;
       state.fields = {};
-      P.TYPES.forEach(function (t) { if (s.fields && s.fields[t.id]) state.fields[t.id] = P.sanitizeFields(t.id, s.fields[t.id]); });
+      P.TYPES.forEach(function (t) { if (s.fields && s.fields[t.id]) state.fields[t.id] = P.withoutSecrets(t.id, s.fields[t.id]); });
       if (s.type) state.type = P.byId(s.type).id;
       if (s.design) state.design = D.sanitize(s.design);
       if ([512, 1024, 2048, 4096].indexOf(+s.exportSize) >= 0) state.exportSize = +s.exportSize;
@@ -802,12 +815,35 @@
     }
     try { localStorage.removeItem(LS_HIST); } catch (e) { /* ignore */ }
   }
+  // A recent-codes entry never holds a secret: not in its fields, its payload or its thumbnail
+  // (a thumbnail of a WiFi code would itself contain the password).
+  function historyEntry(type, fields, design, opts, img) {
+    var safe = P.withoutSecrets(type, fields), payload = P.payload(type, safe);
+    if (!payload) return null;
+    var model;
+    try { model = R.buildMatrix(payload, D.effectiveEc(design)); } catch (e) { return null; }
+    if (design.logo.kind === 'upload' && design.logo.src.length > 250000) design = D.portable(design);
+    return {
+      id: Date.now(), type: type, label: P.label(type, safe), payload: payload, fields: safe, design: design,
+      thumb: R.toCanvas(model, opts, 160, img).toDataURL('image/png')
+    };
+  }
+  // entries saved before passwords stopped being kept: rebuild them without the secret
+  function scrubHistory() {
+    var h = getHistory(), changed = false;
+    h = h.map(function (x) {
+      if (!x || !P.hasSecrets(x.type, x.fields)) return x;
+      changed = true;
+      var d = D.sanitize(x.design), e = historyEntry(x.type, x.fields, d, D.renderOptions(d, null), null);
+      if (e) e.id = x.id;
+      return e;
+    }).filter(Boolean);
+    if (changed) setHistory(h);
+  }
   function addHistory() {
     if (state.mode !== 'single' || !lastModel) return;
-    var thumb = R.toCanvas(lastModel, renderOpts(), 160, logoImg).toDataURL('image/png');
-    var design = state.design;
-    if (design.logo.kind === 'upload' && design.logo.src.length > 250000) design = D.portable(design);
-    var entry = { id: Date.now(), type: state.type, label: P.label(state.type, fieldsFor(state.type)), payload: lastPayload, fields: JSON.parse(JSON.stringify(fieldsFor(state.type))), design: design, thumb: thumb };
+    var entry = historyEntry(state.type, fieldsFor(state.type), state.design, renderOpts(), logoImg);
+    if (!entry) return;
     var h = getHistory().filter(function (x) { return !(x.payload === entry.payload && JSON.stringify(x.design) === JSON.stringify(entry.design)); });
     h.unshift(entry);
     setHistory(h.slice(0, 16));
@@ -835,7 +871,7 @@
         applySaved(x.type, x.fields, x.design);
         buildTypeGrid(); buildForm();
         designChanged();
-        toast('Opened "' + (x.label || x.type) + '"');
+        toast('Opened "' + (x.label || x.type) + '"' + (P.byId(x.type).fields.some(function (fd) { return fd.secret; }) ? '. Type the password again.' : ''));
         window.scrollTo({ top: 0, behavior: 'smooth' });
       };
       d.onkeydown = function (e) { if (e.key === 'Enter') d.onclick(e); };
@@ -957,6 +993,7 @@
 
   /* ---------- boot ---------- */
   loadAutosave();
+  scrubHistory();
   var fromLink = loadFromHash();
   buildTypeGrid();
   buildForm();
