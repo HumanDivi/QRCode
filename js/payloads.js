@@ -1,10 +1,23 @@
 /*
- * Content types: form fields and the text each one encodes into the QR code.
+ * The Content type module: everything about what a QR code holds.
+ *
+ * Each content type owns its form fields and defaults, how its fields are checked, the
+ * payload it encodes, its history label and file name, and (for some types) how one line
+ * of a bulk list maps to its fields. Callers use the module functions at the bottom,
+ * which always check fields before building, so a crafted share link or old saved state
+ * can't make a type build from values its form could never produce.
+ *
  * Formats follow the conventions phone camera apps understand
  * (see the ZXing "Barcode Contents" wiki, RFC 2426 for vCard, RFC 5545 for events).
  */
-(function (global) {
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.QRPayloads = api;
+})(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+
+  var MAX_FIELD = 4000; // characters per field
 
   // WiFi / MECARD escaping: backslash-escape \ ; , " :
   function escWifi(s) {
@@ -36,10 +49,25 @@
     }
     return u;
   }
+  // "1e-3" -> "0.001", "2.50" -> "2.5"; anything that isn't a plain non-negative number -> ''
+  function decimal(v) {
+    var m = String(v == null ? '' : v).trim().toLowerCase().match(/^(\d*)(?:\.(\d*))?(?:e([+-]?\d{1,2}))?$/);
+    if (!m || !(m[1] + (m[2] || ''))) return '';
+    var digits = m[1] + (m[2] || ''), point = m[1].length + (+m[3] || 0);
+    var out;
+    if (point <= 0) out = '0.' + new Array(1 - point).join('0') + digits;
+    else if (point >= digits.length) out = digits + new Array(point - digits.length + 1).join('0');
+    else out = digits.slice(0, point) + '.' + digits.slice(point);
+    if (out.indexOf('.') >= 0) out = out.replace(/0+$/, '').replace(/\.$/, '');
+    return out.replace(/^0+(?=\d)/, '');
+  }
+  function stripScheme(payload) {
+    return String(payload || '').replace(/^(https?:\/\/|[a-z]+:)/i, '');
+  }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   // "1.25" -> "1250000000000000000" (exact decimal -> wei, no floating point)
   function toWei(v) {
-    var s = String(v == null ? '' : v).trim();
+    var s = decimal(v);
     if (!/^\d*\.?\d*$/.test(s) || s === '' || s === '.') return '';
     var parts = s.split('.'), whole = parts[0] || '0', frac = (parts[1] || '').slice(0, 18);
     while (frac.length < 18) frac += '0';
@@ -73,14 +101,18 @@
       fields: [
         { id: 'url', label: 'Website URL', type: 'url', placeholder: 'https://example.com', required: true, value: 'https://example.com' }
       ],
-      build: function (f) { return normalizeUrl(f.url); }
+      build: function (f) { return normalizeUrl(f.url); },
+      historyLabel: function (f, payload) { try { return new URL(payload).hostname.replace(/^www\./, ''); } catch (e) { return payload; } },
+      bulk: { field: 'url', looksLike: function (s) { return /^\S+\.\S+$/.test(s) || /^[a-z][a-z0-9+.-]*:\/\//i.test(s); } }
     },
     {
       id: 'text', label: 'Text', icon: 'text',
       fields: [
         { id: 'text', label: 'Your text', type: 'textarea', placeholder: 'Type any message', required: true }
       ],
-      build: function (f) { return f.text || ''; }
+      build: function (f) { return f.text || ''; },
+      fileName: function (f) { return f.text; },
+      bulk: { field: 'text', looksLike: function (s) { return !!s; } }
     },
     {
       id: 'wifi', label: 'WiFi', icon: 'wifi',
@@ -96,7 +128,9 @@
         if (f.enc !== 'nopass' && f.password) s += 'P:' + escWifi(f.password) + ';';
         if (f.hidden) s += 'H:true;';
         return s + ';';
-      }
+      },
+      historyLabel: function (f) { return 'WiFi: ' + f.ssid; },
+      fileName: function (f) { return f.ssid; } // never the password
     },
     {
       id: 'vcard', label: 'Contact', icon: 'user',
@@ -133,7 +167,8 @@
         if (f.note) L.push('NOTE:' + escV(f.note));
         L.push('END:VCARD');
         return L.join('\r\n');
-      }
+      },
+      historyLabel: function (f) { return [f.first, f.last].filter(Boolean).join(' ') || f.org; }
     },
     {
       id: 'email', label: 'Email', icon: 'mail',
@@ -145,7 +180,9 @@
       build: function (f) {
         if (!f.to) return '';
         return 'mailto:' + f.to.trim() + query({ subject: f.subject, body: f.body });
-      }
+      },
+      historyLabel: function (f) { return String(f.to).trim(); },
+      bulk: { field: 'to', looksLike: function (s) { return /^[^\s@]+@[^\s@]+$/.test(s); } }
     },
     {
       id: 'sms', label: 'SMS', icon: 'sms',
@@ -156,14 +193,18 @@
       build: function (f) {
         if (!f.number) return '';
         return 'SMSTO:' + phone(f.number) + ':' + (f.message || '');
-      }
+      },
+      historyLabel: function (f) { return 'SMS ' + phone(f.number); },
+      fileName: function (f) { return phone(f.number); }
     },
     {
       id: 'phone', label: 'Phone', icon: 'phone',
       fields: [
         { id: 'number', label: 'Phone number', type: 'tel', placeholder: '+1 555 123 4567', required: true }
       ],
-      build: function (f) { return f.number ? 'tel:' + phone(f.number) : ''; }
+      build: function (f) { return f.number ? 'tel:' + phone(f.number) : ''; },
+      historyLabel: function (f) { return phone(f.number); },
+      bulk: { field: 'number', looksLike: function (s) { return /^\+?[\d\s().-]{5,}$/.test(s); } }
     },
     {
       id: 'whatsapp', label: 'WhatsApp', icon: 'chat',
@@ -175,7 +216,9 @@
         var n = digits(f.number);
         if (!n) return '';
         return 'https://wa.me/' + n + query({ text: f.message });
-      }
+      },
+      historyLabel: function (f) { return 'WhatsApp +' + digits(f.number); },
+      fileName: function (f) { return digits(f.number); }
     },
     {
       id: 'location', label: 'Location', icon: 'pin',
@@ -189,7 +232,8 @@
         if (isNaN(lat) || isNaN(lng)) return '';
         if (f.format === 'geo') return 'geo:' + lat + ',' + lng;
         return 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
-      }
+      },
+      historyLabel: function (f) { return parseFloat(f.lat) + ', ' + parseFloat(f.lng); }
     },
     {
       id: 'event', label: 'Event', icon: 'calendar',
@@ -213,13 +257,14 @@
           }
         } else {
           if (s) L.push('DTSTART:' + s);
-          if (e) L.push('DTEND:' + e);
+          if (e && (!s || e > s)) L.push('DTEND:' + e); // an end before the start is dropped
         }
         if (f.location) L.push('LOCATION:' + escV(f.location));
         if (f.description) L.push('DESCRIPTION:' + escV(f.description));
         L.push('END:VEVENT', 'END:VCALENDAR');
         return L.join('\r\n');
-      }
+      },
+      historyLabel: function (f) { return f.summary; }
     },
     {
       id: 'crypto', label: 'Crypto', icon: 'coin',
@@ -232,26 +277,103 @@
       build: function (f) {
         var coin = f.coin || 'bitcoin';
         // people often paste "bitcoincash:q..." style addresses; don't double the prefix
-        var a = String(f.address || '').trim().replace(new RegExp('^' + coin + ':', 'i'), '');
+        var a = String(f.address || '').trim();
+        if (a.toLowerCase().indexOf(coin + ':') === 0) a = a.slice(coin.length + 1);
         if (!a) return '';
         if (coin === 'ethereum') {
           var wei = f.amount ? toWei(f.amount) : '';
           return 'ethereum:' + a + (wei ? '?value=' + wei : ''); // EIP-681: value is in wei
         }
-        return coin + ':' + a + query({ amount: f.amount, label: f.label });
-      }
+        return coin + ':' + a + query({ amount: decimal(f.amount), label: f.label });
+      },
+      historyLabel: function (f) { return f.coin + ' ' + String(f.address).trim().slice(0, 12); },
+      fileName: function (f) { return f.coin; }
     }
   ];
 
-  global.QRPayloads = {
+  /* ---------- the module's interface ---------- */
+  function byId(id) {
+    for (var i = 0; i < TYPES.length; i++) if (TYPES[i].id === id) return TYPES[i];
+    return TYPES[0];
+  }
+
+  // A fresh set of fields for a type, with its defaults filled in.
+  function defaults(typeId) {
+    var o = {};
+    byId(typeId).fields.forEach(function (fd) {
+      if (fd.value != null) o[fd.id] = fd.value;
+      else if (fd.type === 'checkbox') o[fd.id] = false;
+    });
+    return o;
+  }
+
+  // Any input (share link, autosave, history) -> fields the type's form could have produced:
+  // known fields only, checkboxes as booleans, choices from the field's own options, text capped.
+  function sanitizeFields(typeId, raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    byId(typeId).fields.forEach(function (fd) {
+      var v = raw[fd.id];
+      if (fd.type === 'checkbox') out[fd.id] = v === true;
+      else if (fd.type === 'select') {
+        if (fd.options.some(function (o) { return o[0] === v; })) out[fd.id] = v;
+        else if (fd.value != null) out[fd.id] = fd.value;
+      } else if (typeof v === 'string' || typeof v === 'number') out[fd.id] = String(v).slice(0, MAX_FIELD);
+    });
+    return out;
+  }
+
+  function checked(typeId, raw) {
+    var f = sanitizeFields(typeId, raw), d = defaults(typeId);
+    Object.keys(d).forEach(function (k) { if (!(k in f)) f[k] = d[k]; });
+    return f;
+  }
+
+  // The exact text to encode, or '' when the form isn't filled in enough yet.
+  function payload(typeId, raw) {
+    return byId(typeId).build(checked(typeId, raw));
+  }
+
+  // A short name for the history list.
+  function label(typeId, raw) {
+    var t = byId(typeId), f = checked(typeId, raw), p = t.build(f);
+    if (!p) return '';
+    return String((t.historyLabel && t.historyLabel(f, p)) || stripScheme(p)).slice(0, 40);
+  }
+
+  // A file name without extension, such as "url-example-com-menu".
+  function fileName(typeId, raw) {
+    var t = byId(typeId), f = checked(typeId, raw), p = t.build(f);
+    var stem = !p ? '' : t.fileName ? t.fileName(f, p) : (t.historyLabel ? t.historyLabel(f, p) : '');
+    if (!stem || t.id === 'url') stem = stripScheme(p);
+    return (t.id + '-' + stem).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'qr';
+  }
+
+  // Bulk mode: the content types a list can hold, and one line of the list as a payload.
+  function bulkTypes() {
+    return TYPES.filter(function (t) { return t.bulk; }).map(function (t) { return t.id; });
+  }
+  function looksLike(typeId, s) {
+    var t = byId(typeId);
+    return !!t.bulk && t.bulk.looksLike(String(s || '').trim());
+  }
+  function fromLine(typeId, line) {
+    var t = byId(typeId), f = {};
+    if (!t.bulk || t.id !== typeId) return '';
+    f[t.bulk.field] = String(line || '').trim();
+    return payload(typeId, f);
+  }
+
+  return {
     TYPES: TYPES,
-    byId: function (id) {
-      for (var i = 0; i < TYPES.length; i++) if (TYPES[i].id === id) return TYPES[i];
-      return TYPES[0];
-    },
-    normalizeUrl: normalizeUrl,
-    toWei: toWei,
-    _escWifi: escWifi,
-    _escV: escV
+    byId: byId,
+    defaults: defaults,
+    sanitizeFields: sanitizeFields,
+    payload: payload,
+    label: label,
+    fileName: fileName,
+    bulkTypes: bulkTypes,
+    looksLike: looksLike,
+    fromLine: fromLine
   };
-})(window);
+});

@@ -4,9 +4,17 @@ The words this codebase uses for its concepts. Use them in code, comments, commi
 
 ## Domain
 
-**Content type**: what a QR code holds, such as a website, WiFi network, contact card or crypto payment. Each one is an entry in `js/payloads.js` with its form fields and a `build` function.
+**Content type**: what a QR code holds, such as a website, WiFi network, contact card or crypto payment. Each one is an entry in the Content type module (`js/payloads.js`) that owns its form fields and defaults, its `build` function, its history label and file name, and, for some types, how a bulk line maps to its fields. App code never switches on the content type; it calls the module.
 
-**Payload**: the exact text encoded into the code, such as `WIFI:T:WPA;S:Home;P:secret;;`. A content type builds it from the form fields.
+**Fields**: the values typed into a content type's form. The module checks them (`sanitizeFields`) before every build: only known fields, checkboxes as booleans, choices from the field's own options, text capped at 4,000 characters.
+
+**Payload**: the exact text encoded into the code, such as `WIFI:T:WPA;S:Home;P:secret;;`. A content type builds it from checked fields, so a crafted share link can't make it build from values its form could never produce.
+
+**History label**: the short name a code gets in the recent codes list, such as "WiFi: Home".
+
+**File name**: the download name without its extension, such as `wifi-home`. It never contains a secret like a WiFi password.
+
+**Bulk line**: one line of a bulk list. A content type that supports bulk (website, text, email, phone) says which of its fields the line fills, so a bulk code is encoded exactly like the same code made in the form.
 
 **Design**: everything about how a code looks: code and background colors, gradient, corner colors, dot style, corner frame and corner center styles, logo choice, frame, error correction and quiet zone. A design is plain JSON and is owned by the Design module (`js/design.js`). The app only ever holds a valid design.
 
