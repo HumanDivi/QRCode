@@ -21,6 +21,7 @@
   var TOLERANCE = 48;     // RGB distance that still counts as "the background color"
   var SOFT = 2.2;         // pixels up to SOFT * TOLERANCE away on the outline are partly faded
   var UNIFORM = 0.85;     // share of edge pixels that must match for a background to be "solid"
+  var FLAT = 12;          // how far, on average, those edge pixels may stray from the background color
 
   function dist(d, i, c) {
     var r = d[i] - c[0], g = d[i + 1] - c[1], b = d[i + 2] - c[2];
@@ -59,6 +60,11 @@
       if (count > bestCount) { bestCount = count; best = c; }
     }
     if (bestCount < n * UNIFORM) return { background: 'none', color: null, light: false };
+    // a flat color, not a photo or texture that only averages out to one: the matching edge
+    // pixels must sit close to it (JPEG noise on a plain background stays well under this)
+    var spread = 0;
+    edge.forEach(function (p) { if (d[p * 4 + 3] > SEEN) { var dd = dist(d, p * 4, best); if (dd <= TOLERANCE) spread += dd; } });
+    if (spread / bestCount > FLAT) return { background: 'none', color: null, light: false };
     var lum = (0.2126 * best[0] + 0.7152 * best[1] + 0.0722 * best[2]) / 255;
     return { background: 'solid', color: best.map(Math.round), light: lum > 0.85 };
   }

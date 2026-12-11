@@ -308,6 +308,9 @@
     if (d.margin < 2) msgs.push('A very small quiet zone can make the code hard to scan if it touches other graphics.');
     var across = lastModel.n + 2 * d.margin, o = state.output;
     if (O.tooSmallToPrint(o, across)) msgs.push('Printed at ' + o.size + ' ' + o.unit + ' this code\'s dots are very small. Print it at least ' + O.minPrintWidth(o, across) + ' ' + o.unit + ' wide so phones can read it.');
+    // below about 2.5 pixels a dot, an image is too coarse for some scanners to read reliably
+    var minPx = Math.ceil(across * 2.5);
+    if (O.pixels(o) < minPx) msgs.push('At ' + O.pixels(o) + ' px wide each dot is under 3 pixels, which some scanners can\'t read. Make it at least ' + minPx + ' px, or use SVG, which stays sharp at any size.');
     if (O.limitHit(o) === 'max') msgs.push('That print size at ' + o.dpi + ' DPI needs more than ' + O.LIMITS.px.max + ' pixels, so PNG and JPG are capped at ' + O.LIMITS.px.max + ' px. They still print at ' + o.size + ' ' + o.unit + ', just less sharp. Use SVG or PDF, or a lower DPI, for full sharpness.');
     if (O.limitHit(o) === 'min') msgs.push('That print size at ' + o.dpi + ' DPI needs fewer than ' + O.LIMITS.px.min + ' pixels, so PNG and JPG are made at ' + O.LIMITS.px.min + ' px. They still print at ' + o.size + ' ' + o.unit + '.');
     if (msgs.length) {

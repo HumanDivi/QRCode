@@ -157,10 +157,18 @@
     if (fs === 'none') { qx = 0; qy = 0; }
     var margin = Math.max(0, opts.margin == null ? LIMITS.margin.dflt : +opts.margin);
     var cell = W / (model.n + 2 * margin);
+    // Whole-pixel modules: a module 2.4 px wide gets blurry, part-grey edges that scanners
+    // misread in small images. Rounding it down to whole pixels (and putting the leftover
+    // pixels into the quiet zone) keeps every edge sharp, as long as the code shrinks by at
+    // most a fifth. Big images barely change; vector output stays exact either way.
+    var whole = Math.floor(cell);
+    if (margin > 0 && whole >= 2 && whole / cell >= 0.8) cell = whole; // with no quiet zone there is nowhere to put the leftover
+    var ox = qx + (W - model.n * cell) / 2, oy = qy + (W - model.n * cell) / 2;
+    if (cell === whole) { ox = Math.round(ox); oy = Math.round(oy); }
     return {
       frame: fs, T: T, H: H, W: W, bw: bw, qx: qx, qy: qy, band: band,
       margin: margin, cell: cell,
-      ox: qx + margin * cell, oy: qy + margin * cell
+      ox: ox, oy: oy
     };
   }
 
