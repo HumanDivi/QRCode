@@ -8,7 +8,7 @@
 'use strict';
 
 var PREFIX = 'freeqr-';
-var VERSION = PREFIX + 'v3';
+var VERSION = PREFIX + 'v4';
 var FILES = [
   './',
   'index.html',
@@ -18,6 +18,7 @@ var FILES = [
   'js/design.js',
   'js/render.js',
   'js/export.js',
+  'js/output.js',
   'js/app.js',
   'js/pwa.js',
   'vendor/qrcode-generator.js',

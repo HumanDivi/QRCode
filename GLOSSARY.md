@@ -44,6 +44,8 @@ The words this codebase uses for its concepts. Use them in code, comments, commi
 
 **Frame**: the optional label around the code, such as "SCAN ME" below it or a button-shaped label.
 
+**Output size**: how big a download is, owned by the Output size module (`js/output.js`). In pixel mode it is the exact image width in pixels; in print mode it is a printed width in cm or inches plus a DPI, and the pixel width follows. Codes are square, so one number sets the width; a frame label makes the image taller. The DPI is written into PNG, JPG and PDF files and print-mode SVGs get physical width and height, so print and design apps place them at the right size. It is saved on the device but is not part of a design or a share link.
+
 **Test scan**: decoding the rendered preview in the browser with jsQR and comparing the result with the payload.
 
 ## Architecture

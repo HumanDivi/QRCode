@@ -76,10 +76,6 @@
               <label for="bulk-format">Format</label>
               <select id="bulk-format"><option value="png">PNG</option><option value="svg">SVG</option></select>
             </div>
-            <div class="field inline">
-              <label for="bulk-size">Size</label>
-              <select id="bulk-size"><option value="512">512 px</option><option value="1024">1024 px</option><option value="2048">2048 px</option></select>
-            </div>
             <button class="btn primary" id="bulk-go" type="button">Generate ZIP</button>
           </div>
           <div id="bulk-status" class="bulk-status" aria-live="polite"></div>
@@ -223,17 +219,40 @@
           <div class="meta" id="meta"></div>
           <div class="warn hidden" id="warn"></div>
 
-          <p class="hint bulk-note hidden" id="bulk-note">This preview shows the first item in your list. Use <b>Generate ZIP</b> to download them all.</p>
-          <div class="download" id="download-box">
+          <p class="hint bulk-note hidden" id="bulk-note">This preview shows the first item in your list. Use <b>Generate ZIP</b> to download them all at the size below.</p>
+
+          <div class="size-box" id="size-box">
             <div class="row between">
-              <label for="export-size" class="lbl">Download size</label>
-              <select id="export-size">
-                <option value="512">512 px</option>
-                <option value="1024">1024 px</option>
-                <option value="2048">2048 px</option>
-                <option value="4096">4096 px</option>
-              </select>
+              <span class="lbl" id="size-label">Download size</span>
+              <div class="seg" role="radiogroup" aria-labelledby="size-label">
+                <button type="button" role="radio" data-size-mode="px">Pixels</button>
+                <button type="button" role="radio" data-size-mode="print">Print size</button>
+              </div>
             </div>
+            <div class="size-row" id="size-px">
+              <div class="size-input">
+                <input type="number" id="px-input" inputmode="numeric" aria-label="Width and height in pixels">
+                <span>px</span>
+              </div>
+              <div class="chips" id="px-chips"></div>
+            </div>
+            <div class="size-row hidden" id="size-print">
+              <div class="size-input">
+                <input type="number" id="print-size" inputmode="decimal" step="0.1" aria-label="Printed width">
+                <select id="print-unit" aria-label="Unit"><option value="cm">cm</option><option value="in">inches</option></select>
+                <span>at</span>
+                <select id="print-dpi" aria-label="Print resolution"></select>
+              </div>
+              <div class="chips" id="print-chips"></div>
+            </div>
+            <p class="size-out" id="size-out"></p>
+            <div class="row between size-extras">
+              <label class="check"><input type="checkbox" id="transparent-quick"> Transparent background</label>
+              <button type="button" class="link-btn" id="goto-advanced">Margin &amp; error correction</button>
+            </div>
+          </div>
+
+          <div class="download" id="download-box">
             <button class="btn primary big" id="dl-png" type="button">Download PNG</button>
             <div class="row gap3">
               <button class="btn" id="dl-svg" type="button">SVG</button>
@@ -285,6 +304,7 @@
   <script src="js/design.js"></script>
   <script src="js/render.js"></script>
   <script src="js/export.js"></script>
+  <script src="js/output.js"></script>
   <script src="js/app.js"></script>
   <script src="js/pwa.js"></script>
 </body>
