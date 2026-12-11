@@ -183,7 +183,7 @@ input[type=range] { width: 100%; accent-color: var(--brand); }
 @media (max-width: 960px) {
   .layout { grid-template-columns: 1fr; }
   .preview-col { position: static; }
-  .layout { display: flex; flex-direction: column; gap: 16px; }
+  .layout { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
   .layout .editor { display: contents; }
   .mode-tabs { order: 1; }
   #content-card, #bulk-card { order: 2; }
@@ -203,4 +203,13 @@ input[type=range] { width: 100%; accent-color: var(--brand); }
   .type-btn { font-size: 11px; padding: 10px 2px 8px; }
   .dtab { padding: 10px 8px; font-size: 14px; }
   .templates { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* install as an app (js/pwa.js) */
+.header-inner { position: relative; }
+.install-btn { margin-left: 12px; white-space: nowrap; border-color: var(--brand); color: var(--brand); }
+.install-btn:hover { background: var(--brand-soft); }
+.install-tip { position: absolute; right: 20px; top: 58px; z-index: 60; width: 280px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 14px 16px; font-size: 14px; line-height: 1.45; }
+@media (display-mode: standalone) {
+  .site-header { padding-top: env(safe-area-inset-top); }
 }
