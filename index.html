@@ -9,6 +9,12 @@
   <meta property="og:description" content="Free QR codes that never expire. No signup, no watermark, nothing leaves your browser.">
   <meta name="theme-color" content="#4f46e5">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="FreeQR">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -23,6 +29,7 @@
         <li>No signup</li>
         <li>Never expires</li>
         <li>No watermark</li>
+        <li>Works offline</li>
       </ul>
     </div>
   </header>
@@ -279,5 +286,6 @@
   <script src="js/render.js"></script>
   <script src="js/export.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/pwa.js"></script>
 </body>
 </html>

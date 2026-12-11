@@ -21,6 +21,16 @@ Many "free" QR generators create *dynamic* codes that point at their own redirec
 - **Recent codes:** the last 16 codes you downloaded or shared are kept on your device
 - **Bulk mode:** paste a list or load a CSV and download a ZIP of test-scanned codes (optional `name, content` per line for file names)
 
+## Install it as an app
+
+FreeQR is an installable web app (PWA). Once installed it opens in its own window and works with no internet connection.
+
+- **Chrome or Edge (Windows, Mac, Linux, Android, ChromeOS):** click **Install app** in the page header, or the install icon in the address bar.
+- **Safari on iPhone or iPad:** tap **Share**, then **Add to Home Screen**.
+- **Safari on Mac:** choose **File > Add to Dock**.
+
+The service worker (`sw.js`) caches every file on first visit. Later visits load from the cache instantly and check for updates in the background, so a new version appears on the next launch. If you add a new file the app needs, add it to `FILES` in `sw.js` and bump `VERSION`. `npm test` fails if a file the page loads is missing from `FILES`.
+
 ## Run it
 
 It's a static site with no build step. Open `index.html`, or serve the folder:
@@ -50,6 +60,7 @@ npm test
 | `js/render.js` | Styled rendering: one geometry model drawn as SVG and on canvas |
 | `js/export.js` | Dependency-free ZIP and PDF writers |
 | `js/app.js` | UI state, live preview, test scan, downloads, share links, history, bulk |
+| `js/pwa.js`, `sw.js`, `manifest.webmanifest` | Install button, offline cache and app manifest |
 | `tests/` | Node tests (`npm test`) |
 | `GLOSSARY.md` | The words this codebase uses for its concepts |
 | `vendor/` | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) for encoding and [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0) for the test scan |
