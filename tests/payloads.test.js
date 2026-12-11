@@ -106,3 +106,14 @@ test('defaults survive sanitising, and field ids are unique per type', () => {
     assert.equal(new Set(ids).size, ids.length, t.id);
   }
 });
+
+test('secrets are never kept on the device, but still go into the code', () => {
+  const wifi = { ssid: 'Home', password: 'hunter2', enc: 'WPA' };
+  assert.deepEqual(P.withoutSecrets('wifi', wifi), { ssid: 'Home', enc: 'WPA', hidden: false });
+  assert.equal(P.hasSecrets('wifi', wifi), true);
+  assert.equal(P.hasSecrets('wifi', { ssid: 'Home' }), false);
+  assert.equal(P.hasSecrets('url', { url: 'x' }), false);
+  assert.match(P.payload('wifi', wifi), /P:hunter2;/);
+  assert.doesNotMatch(P.payload('wifi', P.withoutSecrets('wifi', wifi)), /hunter2/);
+  for (const t of P.TYPES) for (const fd of t.fields) if (fd.secret) assert.equal(t.id + '.' + fd.id, 'wifi.password', 'only the WiFi password is secret');
+});
