@@ -267,8 +267,11 @@
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function toSVG(model, opts, outWidth) {
+  // physical (optional): { width: 5, unit: 'cm' | 'in' } sets a printed size; the height follows the frame
+  function toSVG(model, opts, outWidth, physical) {
     var G = geometry(model, opts, outWidth), L = G.L;
+    var unit = physical && (physical.unit === 'cm' || physical.unit === 'in') && +physical.width > 0 ? physical.unit : null;
+    function sizeAttr(px) { return unit ? f(+physical.width * px / L.T) + unit : Math.round(px); }
     var fg = escXml(opts.fg || '#000000'), bg = escXml(opts.bg || '#ffffff');
     var parts = [];
     var defs = '';
@@ -310,7 +313,7 @@
       parts.push('<image href="' + escXml(opts.logo.src) + '" xlink:href="' + escXml(opts.logo.src) + '" x="' + f(lb.x) + '" y="' + f(lb.y) + '" width="' + f(lb.w) + '" height="' + f(lb.h) + '" preserveAspectRatio="xMidYMid meet"/>');
     }
     return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ' + f(L.T) + ' ' + f(L.H) +
-      '" width="' + Math.round(L.T) + '" height="' + Math.round(L.H) + '" shape-rendering="geometricPrecision">' +
+      '" width="' + sizeAttr(L.T) + '" height="' + sizeAttr(L.H) + '" shape-rendering="geometricPrecision">' +
       (defs ? '<defs>' + defs + '</defs>' : '') + parts.join('') + '</svg>';
   }
 

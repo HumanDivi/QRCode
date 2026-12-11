@@ -136,6 +136,7 @@
     var isJfif = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && bytes[3] === 0xe0 &&
       bytes[6] === 0x4a && bytes[7] === 0x46 && bytes[8] === 0x49 && bytes[9] === 0x46 && bytes[10] === 0;
     if (!isJfif) return bytes;
+    dpi = Math.max(1, Math.min(65535, Math.round(dpi))); // JFIF stores whole DPI in 16 bits
     var out = new Uint8Array(bytes);
     out[13] = 1; // units: dots per inch
     out[14] = (dpi >> 8) & 255; out[15] = dpi & 255;

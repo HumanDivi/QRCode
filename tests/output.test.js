@@ -10,7 +10,7 @@ test('defaults are valid and sanitize repairs anything', () => {
     const o = O.sanitize(raw);
     assert.ok(['px', 'print'].includes(o.mode));
     assert.ok(o.px >= O.LIMITS.px.min && o.px <= O.LIMITS.px.max);
-    assert.ok(O.LIMITS.dpi.includes(o.dpi));
+    assert.ok(O.LIMITS.dpi.options.includes(o.dpi));
     assert.ok(['cm', 'in'].includes(o.unit));
   }
 });
@@ -31,14 +31,37 @@ test('print mode turns a physical width and DPI into pixels', () => {
   assert.equal(O.pixels({ mode: 'print', unit: 'cm', size: 2.54, dpi: 300 }), 300);
   assert.equal(O.pixels({ mode: 'print', unit: 'cm', size: 5, dpi: 600 }), 1181);
   assert.equal(O.inches({ mode: 'print', unit: 'cm', size: 5.08 }), 2);
-  assert.equal(O.inches({ mode: 'px', px: 900, dpi: 300 }), 3);
+  assert.equal(O.inches({ mode: 'px', px: 900, dpi: 300 }), null);
 });
 
-test('a print size beyond the pixel limit is capped and reported', () => {
-  const o = { mode: 'print', unit: 'cm', size: 50, dpi: 600 };
-  assert.equal(O.pixels(o), O.LIMITS.px.max);
-  assert.equal(O.clamped(o), true);
-  assert.equal(O.clamped({ mode: 'print', unit: 'cm', size: 5, dpi: 300 }), false);
+test('a print size beyond the pixel limits is capped or raised, and says which', () => {
+  const big = { mode: 'print', unit: 'cm', size: 50, dpi: 600 };
+  assert.equal(O.pixels(big), O.LIMITS.px.max);
+  assert.equal(O.limitHit(big), 'max');
+  assert.equal(O.clamped(big), true);
+  const small = { mode: 'print', unit: 'cm', size: 0.5, dpi: 72 };
+  assert.equal(O.pixels(small), O.LIMITS.px.min);
+  assert.equal(O.limitHit(small), 'min');
+  assert.equal(O.limitHit({ mode: 'print', unit: 'cm', size: 5, dpi: 300 }), null);
+  assert.equal(O.limitHit({ mode: 'px', px: 10 }), null);
+});
+
+test('files record the DPI that prints them at the chosen size, even when capped', () => {
+  const inchesPrinted = o => O.pixels(o) / O.fileDpi(o);
+  for (const o of [
+    { mode: 'print', unit: 'in', size: 2, dpi: 300 },
+    { mode: 'print', unit: 'cm', size: 60, dpi: 300 },   // capped at 6000 px
+    { mode: 'print', unit: 'cm', size: 100, dpi: 600 },  // capped
+    { mode: 'print', unit: 'cm', size: 0.5, dpi: 72 }    // raised to 64 px
+  ]) assert.ok(Math.abs(inchesPrinted(o) - O.inches(o)) < 1e-9, JSON.stringify(o));
+  assert.equal(O.fileDpi({ mode: 'print', unit: 'in', size: 2, dpi: 300 }), 300);
+  assert.equal(O.fileDpi({ mode: 'px', px: 1024, dpi: 300 }), null);
+});
+
+test('PDF page: the print size in print mode, 4 inches in pixel mode', () => {
+  assert.equal(O.pdfInches({ mode: 'print', unit: 'in', size: 3 }), 3);
+  assert.equal(O.pdfInches({ mode: 'px', px: 64 }), 4);
+  assert.equal(O.pdfInches({ mode: 'px', px: 4096 }), 4);
 });
 
 test('switching units keeps the same physical width', () => {
@@ -63,7 +86,8 @@ test('warns when a print is too small for its modules', () => {
   assert.equal(O.tooSmallToPrint({ mode: 'px', px: 64 }, 33), false);
 });
 
-test('SVG gets physical width and height only in print mode', () => {
-  assert.equal(O.svgSize({ mode: 'px' }), null);
-  assert.deepEqual(O.svgSize({ mode: 'print', unit: 'cm', size: 5 }, 1.2), { width: '5cm', height: '6cm' });
+test('SVG gets a physical width only in print mode', () => {
+  assert.equal(O.svgWidth({ mode: 'px' }), null);
+  assert.deepEqual(O.svgWidth({ mode: 'print', unit: 'cm', size: 5 }), { width: 5, unit: 'cm' });
+  assert.deepEqual(O.svgWidth({ mode: 'print', unit: 'in', size: 2 }), { width: 2, unit: 'in' });
 });

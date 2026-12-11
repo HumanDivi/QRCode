@@ -136,3 +136,27 @@ test('secrets are never kept on the device, but still go into the code', () => {
   assert.doesNotMatch(P.payload('wifi', P.withoutSecrets('wifi', wifi)), /hunter2/);
   for (const t of P.TYPES) for (const fd of t.fields) if (fd.secret) assert.equal(t.id + '.' + fd.id, 'wifi.password', 'only the WiFi password is secret');
 });
+
+test('store and social links must point at a real store or network', () => {
+  assert.equal(P.payload('social', { network: 'instagram', user: 'evil.com/x' }), '');
+  assert.equal(P.payload('social', { network: 'instagram', user: 'https://instagram.com.evil.com/nasa' }), '');
+  assert.equal(P.payload('social', { network: 'instagram', user: 'javascript://alert(1)' }), '');
+  assert.equal(P.payload('social', { network: 'instagram', user: 'https://www.instagram.com/nasa' }), 'https://www.instagram.com/nasa');
+  assert.equal(P.payload('social', { network: 'x', user: 'twitter.com/nasa' }), 'https://twitter.com/nasa');
+  assert.equal(P.payload('app', { store: 'apple', app: 'https://evil.example/phish' }), '');
+  assert.equal(P.payload('app', { store: 'apple', app: 'apps.apple.com/us/app/x/id310633997' }), 'https://apps.apple.com/us/app/x/id310633997');
+  assert.equal(P.payload('app', { store: 'google', app: 'https://play.google.com/store/apps/details?id=com.whatsapp' }), 'https://play.google.com/store/apps/details?id=com.whatsapp');
+});
+
+test('payment amounts are plain, positive and at most 10 million', () => {
+  assert.equal(P.payload('upi', { vpa: 'shop@okhdfcbank', amount: '1e30' }), 'upi://pay?pa=shop@okhdfcbank&cu=INR');
+  assert.equal(P.payload('upi', { vpa: 'shop@okhdfcbank', amount: '2.5e2' }), 'upi://pay?pa=shop@okhdfcbank&am=250.00&cu=INR');
+  assert.equal(P.payload('paypal', { user: 'johndoe', amount: '1e99' }), 'https://paypal.me/johndoe');
+  assert.equal(P.payload('paypal', { user: 'johndoe', amount: '10000000' }), 'https://paypal.me/johndoe/10000000');
+});
+
+test('PayPal links keep a pasted amount, and UPI drops a blank name', () => {
+  assert.equal(P.payload('paypal', { user: 'https://paypal.me/johndoe/5' }), 'https://paypal.me/johndoe/5');
+  assert.equal(P.payload('paypal', { user: 'paypal.me/johndoe/5', amount: '7' }), 'https://paypal.me/johndoe/7');
+  assert.equal(P.payload('upi', { vpa: 'shop@okhdfcbank', name: '   ', note: ' ' }), 'upi://pay?pa=shop@okhdfcbank&cu=INR');
+});
