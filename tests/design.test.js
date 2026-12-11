@@ -182,3 +182,14 @@ test('a see-through logo never sits in a white box unless the person picks one a
   assert.equal(back.logo.clear, 'box', 'turning removal off leaves the choice alone');
   assert.equal(D.withLogoBackgroundRemoved(D.withLogo(boxed, { icon: 'wifi' }), true).logo.removeBg, false, 'icons have no background to remove');
 });
+
+test('the margin defaults to 2 dots, and a 4 saved by older versions is upgraded once', () => {
+  assert.equal(D.defaults().margin, 2);
+  assert.equal(D.upgradeSaved({ margin: 4 }).margin, 2, 'saved before versions existed');
+  assert.equal(D.upgradeSaved({ margin: 4 }, 1).margin, 2);
+  assert.equal(D.upgradeSaved({ margin: 4 }, D.SAVE_VERSION).margin, 4, 'chosen after the change: kept');
+  assert.equal(D.upgradeSaved({ margin: 6 }).margin, 6, 'any other choice is kept');
+  assert.equal(D.upgradeSaved({ margin: 0 }).margin, 0);
+  assert.equal(D.sanitize({ margin: 4 }).margin, 4, 'share links keep what was sent');
+  assert.equal(D.upgradeSaved(null).margin, 2);
+});

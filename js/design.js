@@ -18,7 +18,7 @@
 
   /* ---------- limits and catalogue ---------- */
   var LIMITS = {
-    margin: { min: 0, max: 10, dflt: 4 },        // quiet zone, in modules
+    margin: { min: 0, max: 10, dflt: 2 },        // quiet zone, in modules: 2 scans as well as the standard 4 on a light surface
     logoSize: { min: 0.1, max: 0.32, dflt: 0.22 }, // logo width as a share of the code
     angle: { min: 0, max: 360, dflt: 45 },        // linear gradient angle, degrees
     frameText: 40                                 // characters
@@ -142,6 +142,16 @@
     return sanitize(merge(clone(design), isObj(patch) ? clone(patch) : {}));
   }
 
+  // A design saved on this device, by the app version `version` (missing before version 2).
+  // Before version 2 the default margin was 4 and almost nobody changed it, so a saved 4 becomes
+  // today's default. Share links are left alone: they are a design someone chose to send.
+  var SAVE_VERSION = 2;
+  function upgradeSaved(raw, version) {
+    var d = sanitize(raw);
+    if (!(version >= 2) && d.margin === 4) d.margin = LIMITS.margin.dflt;
+    return d;
+  }
+
   /* ---------- named changes ---------- */
   // A one-click style. Keeps the person's logo, frame text, error correction and quiet zone.
   function withTemplate(design, name) {
@@ -253,6 +263,8 @@
     withPreset: withPreset,
     withFrameText: withFrameText,
     withLogo: withLogo,
+    SAVE_VERSION: SAVE_VERSION,
+    upgradeSaved: upgradeSaved,
     withLogoBackgroundRemoved: withLogoBackgroundRemoved,
     hasLogo: hasLogo,
     effectiveEc: effectiveEc,

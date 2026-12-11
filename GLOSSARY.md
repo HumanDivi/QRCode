@@ -26,6 +26,8 @@ The words this codebase uses for its concepts. Use them in code, comments, commi
 
 **Named change**: a change a person makes in one click that touches several parts of a design: a template (one-click style), a color preset, a frame label chip, or setting or removing a logo. Each is a function in the Design module.
 
+**Margin (quiet zone)**: the empty border around the code, counted in dots (modules). The standard asks for 4, but on a light surface 2 scans just as well and wastes less of the image, so 2 is the default; the hint suggests 4 for dark or busy designs. Margins of 4 saved on the device before this default changed are upgraded to 2 once.
+
 **Template**: a one-click style. It replaces the look but keeps the person's logo, frame text, error correction and quiet zone.
 
 **Preset**: a one-click color choice. It sets code and background colors, turns the gradient on for two-color presets and recolors a frame that is already on.
