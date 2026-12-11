@@ -9,6 +9,8 @@
  *    and softens the outline so it doesn't look cut out with scissors.
  *  - outline(): a small grid of where the logo has visible pixels, which the renderer uses to
  *    clear dots around the logo's own shape.
+ *  - bounds(): the smallest rectangle holding every visible pixel, so empty transparent margins
+ *    can be cut off and the logo is centred by what you see, not by its canvas.
  */
 (function (root, factory) {
   var api = factory();
@@ -128,5 +130,19 @@
     return { w: w, h: h, on: on };
   }
 
-  return { analyse: analyse, removeBackground: removeBackground, outline: outline };
+  // { x, y, w, h } around every visible pixel, or null if nothing is visible
+  function bounds(img) {
+    if (!valid(img)) return null;
+    var W = img.width, H = img.height, d = img.data, x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (var y = 0; y < H; y++) {
+      for (var x = 0; x < W; x++) {
+        if (d[(y * W + x) * 4 + 3] <= SEEN * 2) continue;
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
+
+  return { analyse: analyse, removeBackground: removeBackground, outline: outline, bounds: bounds };
 });

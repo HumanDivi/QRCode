@@ -101,7 +101,7 @@
     }
     loadImage(src, function (img) {
       if (logoKey() !== key) return;
-      var px = pixelsOf(img, 600);
+      var px = pixelsOf(img, 1200);
       var info = px ? analysed(src, px.data) : { background: 'none' };
       function done(finalImg, pixels) {
         if (logoKey() !== key) return;
@@ -112,10 +112,26 @@
         logoInfo = info;
         if (cb) cb();
       }
-      if (!removeBg || !px || info.background !== 'solid') return done(img, px && px.data);
-      var out = LG.removeBackground(px.data, info.color);
-      px.ctx.putImageData(new ImageData(out.data, out.width, out.height), 0, 0);
-      loadImage(px.canvas.toDataURL('image/png'), function (clean) { done(clean, out); }, failed);
+      var removing = removeBg && info.background === 'solid';
+      // built-in icons are drawn centred already; uploads are trimmed
+      var trim = state.design.logo.kind === 'upload' && (removing || info.background === 'transparent');
+      if (!px || !trim) return done(img, px && px.data);
+      var pixels = px.data;
+      if (removing) {
+        pixels = LG.removeBackground(px.data, info.color);
+        px.ctx.putImageData(new ImageData(pixels.data, pixels.width, pixels.height), 0, 0);
+      }
+      // cut off empty see-through margins, so the logo is centred by what you see
+      var b = LG.bounds(pixels);
+      var whole = !b || (b.w === pixels.width && b.h === pixels.height);
+      if (whole && !removing) return done(img, pixels);
+      var c = px.canvas;
+      if (!whole) {
+        c = document.createElement('canvas'); c.width = b.w; c.height = b.h;
+        c.getContext('2d').drawImage(px.canvas, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+        pixels = c.getContext('2d').getImageData(0, 0, b.w, b.h);
+      }
+      loadImage(c.toDataURL('image/png'), function (clean) { done(clean, pixels); }, failed);
     }, failed);
   }
   // the loaded logo as the renderer needs it; the aspect ratio comes from the image, never from saved state

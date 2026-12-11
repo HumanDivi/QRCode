@@ -59,3 +59,15 @@ test('the outline marks where the logo is visible', () => {
   assert.equal(m.on[8 * 32 + 16], 1);       // centre: logo
   assert.equal(L.outline({ width: 2, height: 2, data: new Uint8ClampedArray(3) }), null);
 });
+
+test('bounds finds the visible part of a logo, so empty margins can be cut off', () => {
+  // 100 x 40, transparent, with a solid block from x 10..39 and y 5..24: off to the left and top
+  const w = 100, h = 40, data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 5; y < 25; y++) for (let x = 10; x < 40; x++) data.set([200, 30, 30, 255], (y * w + x) * 4);
+  data.set([0, 0, 0, 20], (35 * w + 90) * 4); // a faint speck stays invisible
+  assert.deepEqual(L.bounds({ width: w, height: h, data }), { x: 10, y: 5, w: 30, h: 20 });
+  assert.equal(L.bounds({ width: 2, height: 2, data: new Uint8ClampedArray(16) }), null, 'nothing visible');
+  assert.equal(L.bounds({ width: 2, height: 2, data: new Uint8ClampedArray(3) }), null, 'not an image');
+  const cut = L.bounds(L.removeBackground(image(128, 64, WHITE, RED)));
+  assert.ok(Math.abs(cut.x + cut.w / 2 - 64) <= 1 && Math.abs(cut.y + cut.h / 2 - 32) <= 1, 'a centred circle stays centred');
+});
