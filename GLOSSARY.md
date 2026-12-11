@@ -32,7 +32,7 @@ The words this codebase uses for its concepts. Use them in code, comments, commi
 
 **Logo choice**: the part of a design that names a logo: a built-in icon or an uploaded image (as a data URL). It is saved with the design.
 
-**Logo image**: the loaded image for a logo choice, with its aspect ratio and its outline. If the design asks for the background to be removed, it is the cleaned-up picture. It exists only while the page runs and is never saved; the app passes it to `renderOptions`.
+**Logo image**: the loaded image for a logo choice, with its aspect ratio and its outline. If the design asks for the background to be removed, it is the cleaned-up picture. An uploaded logo with a see-through background (its own, or removed) is trimmed to its visible pixels, so it is centred by what you see rather than by empty margins in the file. It exists only while the page runs and is never saved; the app passes it to `renderOptions`.
 
 **Logo background**: what surrounds an uploaded logo: transparent, solid (one color all along its edges) or neither. The Logo image module (`js/logo.js`) finds it. A solid background can be removed: every pixel connected to the edges that is close to that color becomes transparent, and the outline is softened. A light solid background is removed as soon as the logo is added; a dark or colored one is kept until the person turns the switch on, since it may be part of the logo.
 
