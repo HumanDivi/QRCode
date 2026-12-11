@@ -30,10 +30,26 @@
   function normalizeUrl(u) {
     u = String(u || '').trim();
     if (!u) return '';
-    if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
+    // only an explicit scheme counts: "example.com:8080/menu" still needs https://
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u) && !/^(mailto|tel|sms|smsto|geo|bitcoin|ethereum|litecoin|bitcoincash|data|market):/i.test(u)) {
+      u = 'https://' + u;
+    }
     return u;
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
+  // "1.25" -> "1250000000000000000" (exact decimal -> wei, no floating point)
+  function toWei(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!/^\d*\.?\d*$/.test(s) || s === '' || s === '.') return '';
+    var parts = s.split('.'), whole = parts[0] || '0', frac = (parts[1] || '').slice(0, 18);
+    while (frac.length < 18) frac += '0';
+    var wei = (whole + frac).replace(/^0+/, '');
+    return wei || '';
+  }
+  function addDay(yyyymmdd) {
+    var d = new Date(Date.UTC(+yyyymmdd.slice(0, 4), +yyyymmdd.slice(4, 6) - 1, +yyyymmdd.slice(6, 8) + 1));
+    return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate());
+  }
   // datetime-local value -> UTC iCalendar stamp
   function icsDate(v, allDay) {
     if (!v) return '';
@@ -189,8 +205,16 @@
         if (!f.summary) return '';
         var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'SUMMARY:' + escV(f.summary)];
         var s = icsDate(f.start, f.allday), e = icsDate(f.end, f.allday);
-        if (s) L.push(f.allday ? 'DTSTART;VALUE=DATE:' + s : 'DTSTART:' + s);
-        if (e) L.push(f.allday ? 'DTEND;VALUE=DATE:' + e : 'DTEND:' + e);
+        if (f.allday) {
+          // all-day DTEND is exclusive: an event on the 20th ends on the 21st
+          if (s) {
+            L.push('DTSTART;VALUE=DATE:' + s);
+            L.push('DTEND;VALUE=DATE:' + addDay(e && e >= s ? e : s));
+          }
+        } else {
+          if (s) L.push('DTSTART:' + s);
+          if (e) L.push('DTEND:' + e);
+        }
         if (f.location) L.push('LOCATION:' + escV(f.location));
         if (f.description) L.push('DESCRIPTION:' + escV(f.description));
         L.push('END:VEVENT', 'END:VCALENDAR');
@@ -206,10 +230,15 @@
         { id: 'label', label: 'Label (optional)', type: 'text', half: true }
       ],
       build: function (f) {
-        var a = String(f.address || '').trim();
+        var coin = f.coin || 'bitcoin';
+        // people often paste "bitcoincash:q..." style addresses; don't double the prefix
+        var a = String(f.address || '').trim().replace(new RegExp('^' + coin + ':', 'i'), '');
         if (!a) return '';
-        if (f.coin === 'ethereum') return 'ethereum:' + a + (f.amount ? '?value=' + parseFloat(f.amount) + 'e18' : ''); // EIP-681: value is in wei
-        return (f.coin || 'bitcoin') + ':' + a + query({ amount: f.amount, label: f.label });
+        if (coin === 'ethereum') {
+          var wei = f.amount ? toWei(f.amount) : '';
+          return 'ethereum:' + a + (wei ? '?value=' + wei : ''); // EIP-681: value is in wei
+        }
+        return coin + ':' + a + query({ amount: f.amount, label: f.label });
       }
     }
   ];
@@ -221,6 +250,7 @@
       return TYPES[0];
     },
     normalizeUrl: normalizeUrl,
+    toWei: toWei,
     _escWifi: escWifi,
     _escV: escV
   };

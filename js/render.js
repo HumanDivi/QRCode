@@ -124,7 +124,7 @@
       case 'circle':
         return circlePath(bx + s / 2, by + s / 2, s / 2);
       case 'diamond':
-        return diamondPath(bx - c * 0.2, by - c * 0.2, s + c * 0.4);
+        return diamondPath(bx - c * 0.45, by - c * 0.45, s + c * 0.9);
       case 'leaf':
         return rectPath(bx, by, s, s, radii(c * 1.3, innerCorner(which)));
       default:
@@ -215,7 +215,7 @@
     var g = opts.gradient || {};
     var cx = L.qx + L.W / 2, cy = L.qy + L.W / 2;
     if (g.type === 'radial') return { type: 'radial', cx: cx, cy: cy, r: L.W * 0.62 };
-    var a = ((+g.angle || 0) - 90) * Math.PI / 180; // 0deg = top -> bottom
+    var a = ((+g.angle || 0) - 90) * Math.PI / 180; // CSS convention: 0deg runs bottom -> top, 90deg left -> right
     var half = L.W / 2;
     var dx = Math.cos(a) * half, dy = Math.sin(a) * half;
     return { type: 'linear', x1: cx - dx, y1: cy - dy, x2: cx + dx, y2: cy + dy };
@@ -253,7 +253,8 @@
       var box = out.pillBox || L.band;
       var size = fitFont(text, box.w * 0.84, box.h * 0.5);
       out.text = {
-        value: text, x: box.x + box.w / 2, y: box.y + box.h / 2, size: size,
+        // letter-spacing adds trailing space after the last glyph; shift right to stay centred
+        value: text, x: box.x + box.w / 2 + size * 0.04, y: box.y + box.h / 2, size: size,
         color: L.frame === 'outline' ? (fr.color || '#000') : (fr.textColor || '#fff')
       };
     }
@@ -262,25 +263,25 @@
 
   /* ---------- SVG ---------- */
   function escXml(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   function toSVG(model, opts, outWidth) {
     var G = geometry(model, opts, outWidth), L = G.L;
-    var fg = opts.fg || '#000000', bg = opts.bg || '#ffffff';
+    var fg = escXml(opts.fg || '#000000'), bg = escXml(opts.bg || '#ffffff');
     var parts = [];
     var defs = '';
     var fill = fg;
     if (opts.gradient && opts.gradient.on) {
       var gc = gradientCoords(opts, L);
-      var stops = '<stop offset="0" stop-color="' + fg + '"/><stop offset="1" stop-color="' + (opts.gradient.c2 || fg) + '"/>';
+      var stops = '<stop offset="0" stop-color="' + fg + '"/><stop offset="1" stop-color="' + escXml(opts.gradient.c2 || fg) + '"/>';
       defs += gc.type === 'radial'
         ? '<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="' + f(gc.cx) + '" cy="' + f(gc.cy) + '" r="' + f(gc.r) + '">' + stops + '</radialGradient>'
         : '<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="' + f(gc.x1) + '" y1="' + f(gc.y1) + '" x2="' + f(gc.x2) + '" y2="' + f(gc.y2) + '">' + stops + '</linearGradient>';
       fill = 'url(#g)';
     }
     var fr = frameShapes(L, opts);
-    var frameColor = (opts.frame && opts.frame.color) || '#000000';
+    var frameColor = escXml((opts.frame && opts.frame.color) || '#000000');
     if (L.frame === 'bottom' || L.frame === 'top') {
       parts.push('<path d="' + fr.outer + '" fill="' + frameColor + '"/>');
       parts.push('<path d="' + fr.inner + '" fill="' + (opts.transparent ? '#ffffff' : bg) + '"/>');
@@ -292,22 +293,22 @@
     }
     if (fr.pill) parts.push('<path d="' + fr.pill + '" fill="' + frameColor + '"/>');
     if (fr.text) {
-      parts.push('<text x="' + f(fr.text.x) + '" y="' + f(fr.text.y) + '" fill="' + fr.text.color +
+      parts.push('<text x="' + f(fr.text.x) + '" y="' + f(fr.text.y) + '" fill="' + escXml(fr.text.color) +
         '" font-family=\'' + FONT.replace(/'/g, '') + '\' font-weight="800" font-size="' + f(fr.text.size) +
         '" letter-spacing="' + f(fr.text.size * 0.08) + '" text-anchor="middle" dominant-baseline="central">' + escXml(fr.text.value) + '</text>');
     }
     var ec = opts.eyeColor || {};
     parts.push('<path d="' + G.dots + '" fill="' + fill + '"/>');
-    parts.push('<path d="' + G.frames + '" fill="' + (ec.custom ? ec.frame : fill) + '" fill-rule="evenodd"/>');
-    parts.push('<path d="' + G.balls + '" fill="' + (ec.custom ? ec.ball : fill) + '"/>');
+    parts.push('<path d="' + G.frames + '" fill="' + (ec.custom ? escXml(ec.frame) : fill) + '" fill-rule="evenodd"/>');
+    parts.push('<path d="' + G.balls + '" fill="' + (ec.custom ? escXml(ec.ball) : fill) + '"/>');
     if (G.logo) {
       var lb = G.logo;
       if (opts.logo.backdrop) {
         parts.push('<path d="' + rectPath(lb.x - lb.pad * 0.6, lb.y - lb.pad * 0.6, lb.w + lb.pad * 1.2, lb.h + lb.pad * 1.2, radii(lb.pad)) + '" fill="#ffffff"/>');
       }
-      parts.push('<image href="' + escXml(opts.logo.src) + '" x="' + f(lb.x) + '" y="' + f(lb.y) + '" width="' + f(lb.w) + '" height="' + f(lb.h) + '" preserveAspectRatio="xMidYMid meet"/>');
+      parts.push('<image href="' + escXml(opts.logo.src) + '" xlink:href="' + escXml(opts.logo.src) + '" x="' + f(lb.x) + '" y="' + f(lb.y) + '" width="' + f(lb.w) + '" height="' + f(lb.h) + '" preserveAspectRatio="xMidYMid meet"/>');
     }
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + f(L.T) + ' ' + f(L.H) +
+    return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ' + f(L.T) + ' ' + f(L.H) +
       '" width="' + Math.round(L.T) + '" height="' + Math.round(L.H) + '" shape-rendering="geometricPrecision">' +
       (defs ? '<defs>' + defs + '</defs>' : '') + parts.join('') + '</svg>';
   }

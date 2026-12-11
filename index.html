@@ -69,6 +69,10 @@
               <label for="bulk-format">Format</label>
               <select id="bulk-format"><option value="png">PNG</option><option value="svg">SVG</option></select>
             </div>
+            <div class="field inline">
+              <label for="bulk-size">Size</label>
+              <select id="bulk-size"><option value="512">512 px</option><option value="1024">1024 px</option><option value="2048">2048 px</option></select>
+            </div>
             <button class="btn primary" id="bulk-go" type="button">Generate ZIP</button>
           </div>
           <div id="bulk-status" class="bulk-status" aria-live="polite"></div>
@@ -212,7 +216,8 @@
           <div class="meta" id="meta"></div>
           <div class="warn hidden" id="warn"></div>
 
-          <div class="download">
+          <p class="hint bulk-note hidden" id="bulk-note">This preview shows the first item in your list. Use <b>Generate ZIP</b> to download them all.</p>
+          <div class="download" id="download-box">
             <div class="row between">
               <label for="export-size" class="lbl">Download size</label>
               <select id="export-size">
@@ -236,7 +241,10 @@
           </div>
         </div>
 
-        <div class="card history-card">
+      </aside>
+    </div>
+
+    <div class="card history-card">
           <div class="row between">
             <h2 class="h-small">Recent codes</h2>
             <button class="link-btn" id="clear-history" type="button">Clear</button>
@@ -244,8 +252,6 @@
           <p class="hint" id="history-empty">Codes you download or share are saved here, on this device only.</p>
           <div class="history" id="history"></div>
         </div>
-      </aside>
-    </div>
 
     <section class="faq">
       <h2>Why this is different</h2>
@@ -261,6 +267,8 @@
   <footer class="site-footer">
     <div class="wrap">FreeQR is free, open source and runs entirely in your browser. QR Code is a registered trademark of DENSO WAVE INCORPORATED.</div>
   </footer>
+
+  <button type="button" class="mini-preview hidden" id="mini-preview" aria-label="Scroll to the QR code preview"><canvas id="mini-canvas" width="160" height="160"></canvas></button>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

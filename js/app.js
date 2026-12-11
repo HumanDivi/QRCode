@@ -56,7 +56,7 @@
 
   var DOT_STYLES = [['square', 'Square'], ['rounded', 'Rounded'], ['dots', 'Dots'], ['classy', 'Classy'], ['small', 'Tiny'], ['lines', 'Lines'], ['diamond', 'Diamond']];
   var EYE_FRAMES = [['square', 'Square'], ['soft', 'Soft'], ['rounded', 'Rounded'], ['circle', 'Circle'], ['leaf', 'Leaf']];
-  var EYE_BALLS = [['square', 'Square'], ['rounded', 'Rounded'], ['circle', 'Circle'], ['leaf', 'Leaf'], ['diamond', 'Diamond']];
+  var EYE_BALLS = [['square', 'Square'], ['rounded', 'Rounded'], ['circle', 'Circle'], ['leaf', 'Leaf']];
   var FRAMES = [['none', 'No frame'], ['bottom', 'Label below'], ['top', 'Label above'], ['outline', 'Outline'], ['pill', 'Button']];
   var FRAME_TEXTS = ['SCAN ME', 'MENU', 'FREE WIFI', 'CONTACT ME', 'VISIT US', 'PAY HERE', 'REVIEW US', 'FOLLOW US'];
   var LOGO_ICONS = ['link', 'wifi', 'pin', 'mail', 'phone', 'chat', 'calendar', 'user', 'heart', 'star', 'play', 'camera'];
@@ -98,13 +98,16 @@
     var img = new Image();
     img._src = src;
     img.onload = function () {
+      if (img._src !== logoSrc()) return; // a newer logo was chosen meanwhile
       if (state.design.logo.kind === 'upload') {
         state.design.logo.aspect = (img.naturalWidth && img.naturalHeight) ? img.naturalWidth / img.naturalHeight : 1;
       } else state.design.logo.aspect = 1;
       logoImg = img;
       if (cb) cb();
     };
-    img.onerror = function () { logoImg = null; toast('That image could not be loaded'); if (cb) cb(); };
+    img.onerror = function () {
+      if (img._src !== logoSrc()) return;
+      logoImg = null; toast('That image could not be loaded'); if (cb) cb(); };
     img.src = src;
   }
 
@@ -117,6 +120,34 @@
     }
     return state.fields[typeId];
   }
+  // split one CSV line into (name, rest) honouring "quoted, values"
+  function splitNamed(line) {
+    var name = '', i = 0;
+    if (line[0] === '"') {
+      i = 1;
+      while (i < line.length) {
+        if (line[i] === '"' && line[i + 1] === '"') { name += '"'; i += 2; continue; }
+        if (line[i] === '"') { i++; break; }
+        name += line[i++];
+      }
+      while (i < line.length && line[i] !== ',') i++;
+      if (line[i] !== ',') return null;
+    } else {
+      i = line.indexOf(',');
+      if (i <= 0) return null;
+      name = line.slice(0, i);
+    }
+    var rest = line.slice(i + 1).trim();
+    if (rest.length > 1 && rest[0] === '"' && rest[rest.length - 1] === '"') rest = rest.slice(1, -1).replace(/""/g, '"');
+    return { name: name.trim(), content: rest };
+  }
+  function looksLike(kind, s) {
+    s = s.trim();
+    if (kind === 'url') return /^\S+\.\S+$/.test(s) || /^[a-z][a-z0-9+.-]*:\/\//i.test(s);
+    if (kind === 'email') return /^[^\s@]+@[^\s@]+$/.test(s);
+    if (kind === 'phone') return /^\+?[\d\s().-]{5,}$/.test(s);
+    return !!s;
+  }
   function bulkItems() {
     var raw = $('bulk-input').value.split(/\r?\n/);
     var named = $('bulk-named') && $('bulk-named').checked;
@@ -127,8 +158,8 @@
       if (!line) return;
       var name = '', content = line;
       if (named) {
-        var i = line.indexOf(',');
-        if (i > 0) { name = line.slice(0, i).trim().replace(/^"|"$/g, ''); content = line.slice(i + 1).trim().replace(/^"|"$/g, ''); }
+        var sp = splitNamed(line);
+        if (sp) { name = sp.name; content = sp.content; }
       }
       if (!content) return;
       var payload = content;
@@ -160,11 +191,19 @@
   /* ---------- preview ---------- */
   var preview = $('preview');
   var lastModel = null, lastPayload = '', renderTimer = 0, scanTimer = 0;
+  var pending = false;
   function schedule() {
     clearTimeout(renderTimer);
+    pending = true;
+    setScan('wait', 'Checking that it scans…');
     renderTimer = setTimeout(render, 40);
   }
+  // make sure downloads never use a code from before the latest keystroke
+  function flush() {
+    if (pending) { clearTimeout(renderTimer); render(); }
+  }
   function render() {
+    pending = false;
     var payload = currentPayload();
     lastPayload = payload;
     var stage = $('preview-stage');
@@ -174,8 +213,10 @@
       lastModel = null;
       preview.classList.add('hidden');
       $('empty-msg').classList.remove('hidden');
+      $('empty-msg').textContent = 'Fill in the form to see your QR code';
       setScan('wait', 'Waiting for content');
       $('meta').textContent = '';
+      autosave();
       return;
     }
     try {
@@ -187,12 +228,14 @@
       $('empty-msg').textContent = 'That is too much content for one QR code. Try shortening it or lowering error correction.';
       setScan('bad', 'Too much content');
       $('meta').textContent = '';
+      autosave();
       return;
     }
     $('empty-msg').classList.add('hidden');
     $('empty-msg').textContent = 'Fill in the form to see your QR code';
     preview.classList.remove('hidden');
     R.toCanvas(lastModel, renderOpts(), 720, logoImg, preview);
+    drawMini();
     stage.dataset.payload = payload;
     setDownloadsEnabled(true);
     updateMeta();
@@ -202,6 +245,26 @@
     scanTimer = setTimeout(scanCheck, 160);
     autosave();
   }
+  // small floating copy of the preview for phones, shown while the real one is scrolled away
+  var miniVisible = false;
+  function drawMini() {
+    var mc = $('mini-canvas'), ctx = mc.getContext('2d');
+    var k = Math.min(mc.width / preview.width, mc.height / preview.height);
+    ctx.clearRect(0, 0, mc.width, mc.height);
+    ctx.drawImage(preview, (mc.width - preview.width * k) / 2, (mc.height - preview.height * k) / 2, preview.width * k, preview.height * k);
+    updateMini();
+  }
+  function updateMini() {
+    $('mini-preview').classList.toggle('hidden', !(miniVisible && lastModel && window.innerWidth <= 960));
+  }
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) {
+      miniVisible = !es[0].isIntersecting && es[0].boundingClientRect.top < 0;
+      updateMini();
+    }).observe($('preview-stage'));
+    window.addEventListener('resize', updateMini);
+  }
+  $('mini-preview').onclick = function () { $('preview-stage').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   function setDownloadsEnabled(on) {
     ['dl-png', 'dl-svg', 'dl-jpg', 'dl-pdf', 'copy-img', 'share-link', 'share-native'].forEach(function (id) { $(id).disabled = !on; });
   }
@@ -210,7 +273,7 @@
     var mods = m.n + 2 * d.margin;
     var minCm = Math.max(2, Math.ceil(mods * 0.05 * 10) / 10);
     var chars = new TextEncoder().encode(lastPayload).length;
-    $('meta').textContent = 'Version ' + m.version + ' · ' + m.n + '×' + m.n + ' modules · error correction ' + m.ec +
+    $('meta').textContent = 'Version ' + m.version + ' · ' + m.n + '×' + m.n + ' modules · error correction ' + m.ec + (logoSrc() && state.design.ec !== 'H' ? ' (auto, for the logo)' : '') +
       ' · ' + chars + ' bytes · print at least ' + minCm.toFixed(1) + ' cm wide';
   }
   function updateWarnings() {
@@ -224,7 +287,6 @@
     if (R.luminance(d.fg) > R.luminance(bg)) msgs.push('Light code on a dark background is "inverted". Many phones read it, but some scanners can\'t.');
     if (d.transparent) msgs.push('Transparent background: place it on a light surface so the code stays readable.');
     if (d.margin < 2) msgs.push('A very small quiet zone can make the code hard to scan if it touches other graphics.');
-    if (logoSrc() && d.ec !== 'H') msgs.push('Error correction is set to High automatically because you added a logo.');
     if (msgs.length) {
       $('warn').innerHTML = msgs.map(function (s) { return '<div>⚠ ' + escHtml(s) + '</div>'; }).join('');
       $('warn').classList.remove('hidden');
@@ -238,31 +300,38 @@
   }
 
   // Render on white, decode with jsQR and compare against the exact payload bytes.
-  function decodeCanvas(model, opts, width) {
+  function decodeCanvas(model, opts, width, blur) {
     var c = R.toCanvas(model, opts, width, logoImg);
     var flat = document.createElement('canvas');
     flat.width = c.width + 40; flat.height = c.height + 40;
     var ctx = flat.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, flat.width, flat.height);
+    if (blur) ctx.filter = 'blur(' + blur + 'px)';
     ctx.drawImage(c, 20, 20);
+    ctx.filter = 'none';
     var img = ctx.getImageData(0, 0, flat.width, flat.height);
     var res = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
     if (!res) return null;
     try { return new TextDecoder('utf-8').decode(new Uint8Array(res.binaryData)); } catch (e) { return res.data; }
   }
+  // A few attempts: sharp at two sizes, then slightly blurred, the way a phone camera sees
+  // round or diamond dots. Real phone scanners are more forgiving than this decoder.
+  function verify(model, opts, payload) {
+    var tries = [[480, 0], [360, 0], [480, 0.25], [640, 0.35]];
+    for (var i = 0; i < tries.length; i++) {
+      var w = tries[i][0], cell = w / (model.n + 2 * (opts.margin == null ? 4 : opts.margin));
+      if (decodeCanvas(model, opts, w, tries[i][1] * cell) === payload) return true;
+    }
+    return false;
+  }
   function scanCheck() {
     if (!lastModel) return;
     var payload = lastPayload;
-    var ok = false;
-    var sizes = [480, 360, 640];
-    for (var i = 0; i < sizes.length && !ok; i++) {
-      var got = decodeCanvas(lastModel, renderOpts(), sizes[i]);
-      ok = got === payload;
-    }
+    var ok = verify(lastModel, renderOpts(), payload);
     if (payload !== lastPayload) return;
     if (ok) setScan('ok', 'Test scan passed: phones will read this code');
-    else setScan('bad', 'Test scan failed: try more contrast, a smaller logo, or a simpler style');
+    else setScan('bad', 'Test scan could not read this. Try more contrast, a smaller logo or a simpler style');
     $('scan-status').dataset.decoded = ok ? '1' : '0';
   }
 
@@ -461,6 +530,43 @@
 
     buildTemplates();
   }
+  // Designs can come from share links, so accept only known values.
+  function sanitizeDesign(raw) {
+    var d = defaultDesign();
+    if (!raw || typeof raw !== 'object') return d;
+    function color(v, dflt) { return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : dflt; }
+    function oneOf(v, list, dflt) { return list.some(function (o) { return o[0] === v; }) ? v : dflt; }
+    function bool(v, dflt) { return typeof v === 'boolean' ? v : dflt; }
+    function num(v, lo, hi, dflt) { v = +v; return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt; }
+    var g = raw.gradient || {}, e = raw.eyeColor || {}, l = raw.logo || {}, fr = raw.frame || {};
+    d.fg = color(raw.fg, d.fg);
+    d.bg = color(raw.bg, d.bg);
+    d.transparent = bool(raw.transparent, false);
+    d.gradient = { on: bool(g.on, false), type: g.type === 'radial' ? 'radial' : 'linear', c2: color(g.c2, d.gradient.c2), angle: num(g.angle, 0, 360, 45) };
+    d.eyeColor = { custom: bool(e.custom, false), frame: color(e.frame, d.eyeColor.frame), ball: color(e.ball, d.eyeColor.ball) };
+    d.dotStyle = oneOf(raw.dotStyle, DOT_STYLES, 'square');
+    d.eyeFrame = oneOf(raw.eyeFrame, EYE_FRAMES, 'square');
+    d.eyeBall = oneOf(raw.eyeBall, EYE_BALLS, 'square');
+    d.logo.size = num(l.size, 0.1, 0.32, 0.22);
+    d.logo.clear = bool(l.clear, true);
+    d.logo.backdrop = bool(l.backdrop, false);
+    if (l.kind === 'icon' && ICONS[l.icon] && LOGO_ICONS.indexOf(l.icon) >= 0) { d.logo.kind = 'icon'; d.logo.icon = l.icon; }
+    if (l.kind === 'upload' && typeof l.src === 'string' && /^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/.test(l.src)) { d.logo.kind = 'upload'; d.logo.src = l.src; }
+    d.frame = { style: oneOf(fr.style, FRAMES, 'none'), text: typeof fr.text === 'string' ? fr.text.slice(0, 40) : 'SCAN ME', color: color(fr.color, d.frame.color), textColor: color(fr.textColor, d.frame.textColor) };
+    d.ec = /^[LMQH]$/.test(raw.ec) ? raw.ec : 'M';
+    d.margin = Math.round(num(raw.margin, 0, 10, 4));
+    return d;
+  }
+  function sanitizeFields(type, raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    P.byId(type).fields.forEach(function (fd) {
+      var v = raw[fd.id];
+      if (fd.type === 'checkbox') out[fd.id] = v === true;
+      else if (typeof v === 'string' || typeof v === 'number') out[fd.id] = String(v).slice(0, 4000);
+    });
+    return out;
+  }
   function mergeDesign(base, patch) {
     Object.keys(patch).forEach(function (k) {
       if (patch[k] && typeof patch[k] === 'object' && !Array.isArray(patch[k])) {
@@ -543,6 +649,7 @@
     $('margin').value = d.margin;
     $('margin-out').textContent = d.margin;
     $('export-size').value = state.exportSize;
+    $('bulk-size').value = Math.min(2048, state.exportSize);
     [['dot-styles', d.dotStyle], ['eye-frames', d.eyeFrame], ['eye-balls', d.eyeBall], ['frame-styles', d.frame.style],
      ['logo-icons', d.logo.kind === 'icon' ? d.logo.icon : null]].forEach(function (p) {
       Array.prototype.forEach.call($(p[0]).children, function (b) {
@@ -573,7 +680,8 @@
     $('frame-text').oninput = function () { state.design.frame.text = this.value; schedule(); };
     $('ec').onchange = function () { state.design.ec = this.value; schedule(); };
     $('margin').oninput = function () { state.design.margin = +this.value; $('margin-out').textContent = this.value; schedule(); };
-    $('export-size').onchange = function () { state.exportSize = +this.value; autosave(); };
+    $('export-size').onchange = function () { state.exportSize = +this.value; $('bulk-size').value = Math.min(2048, state.exportSize); autosave(); };
+    $('bulk-size').onchange = function () { state.exportSize = +this.value; $('export-size').value = this.value; autosave(); };
     $('reset-design').onclick = function () {
       state.design = defaultDesign();
       refreshLogo(function () { syncDesignUI(); schedule(); });
@@ -658,20 +766,24 @@
   }
   function bindDownloads() {
     $('dl-png').onclick = function () {
+      flush();
       if (!lastModel) return;
       toBlob(exportCanvas(false), 'image/png').then(function (b) { X.download(b, 'qr-' + slug() + '.png'); saved('PNG'); });
     };
     $('dl-jpg').onclick = function () {
+      flush();
       if (!lastModel) return;
       toBlob(exportCanvas(true), 'image/jpeg', 0.95).then(function (b) { X.download(b, 'qr-' + slug() + '.jpg'); saved('JPG'); });
     };
     $('dl-svg').onclick = function () {
+      flush();
       if (!lastModel) return;
       var svg = R.toSVG(lastModel, renderOpts(), state.exportSize);
       X.download(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + svg], { type: 'image/svg+xml' }), 'qr-' + slug() + '.svg');
       saved('SVG');
     };
     $('dl-pdf').onclick = function () {
+      flush();
       if (!lastModel) return;
       var c = exportCanvas(true);
       var bytes = X.dataUrlToBytes(c.toDataURL('image/jpeg', 0.95));
@@ -679,6 +791,7 @@
       saved('PDF');
     };
     $('copy-img').onclick = function () {
+      flush();
       if (!lastModel) return;
       if (!navigator.clipboard || !window.ClipboardItem) return toast('Your browser can\'t copy images. Use Download instead.');
       var p = toBlob(exportCanvas(false), 'image/png');
@@ -687,6 +800,7 @@
       }, function () { toast('Copy was blocked by the browser. Use Download instead.'); });
     };
     $('share-link').onclick = function () {
+      flush();
       if (!lastModel) return;
       copyText(shareUrl()).then(function () {
         toast(state.design.logo.kind === 'upload' ? 'Link copied (uploaded logos are not included in links)' : 'Link copied. Anyone with it can open and download this QR code.');
@@ -694,6 +808,7 @@
       });
     };
     $('share-native').onclick = function () {
+      flush();
       if (!lastModel) return;
       toBlob(exportCanvas(false), 'image/png').then(function (b) {
         var file = new File([b], 'qr-' + slug() + '.png', { type: 'image/png' });
@@ -756,9 +871,9 @@
   function applySaved(type, fields, design) {
     if (type && P.byId(type).id === type) {
       state.type = type;
-      state.fields[type] = Object.assign({}, fields || {});
+      state.fields[type] = sanitizeFields(type, fields);
     }
-    if (design) state.design = mergeDesign(defaultDesign(), design);
+    if (design) state.design = sanitizeDesign(design);
   }
 
   /* ---------- autosave + history ---------- */
@@ -781,10 +896,11 @@
     try {
       var s = JSON.parse(localStorage.getItem(LS_STATE) || 'null');
       if (!s) return;
-      state.fields = s.fields || {};
+      state.fields = {};
+      P.TYPES.forEach(function (t) { if (s.fields && s.fields[t.id]) state.fields[t.id] = sanitizeFields(t.id, s.fields[t.id]); });
       if (s.type) state.type = P.byId(s.type).id;
-      if (s.design) state.design = mergeDesign(defaultDesign(), s.design);
-      if (s.exportSize) state.exportSize = s.exportSize;
+      if (s.design) state.design = sanitizeDesign(s.design);
+      if ([512, 1024, 2048, 4096].indexOf(+s.exportSize) >= 0) state.exportSize = +s.exportSize;
     } catch (e) { /* ignore */ }
   }
   function getHistory() {
@@ -857,6 +973,8 @@
     });
     $('content-card').classList.toggle('hidden', mode !== 'single');
     $('bulk-card').classList.toggle('hidden', mode !== 'bulk');
+    $('download-box').classList.toggle('hidden', mode === 'bulk');
+    $('bulk-note').classList.toggle('hidden', mode !== 'bulk');
     schedule();
   }
   function bindBulk() {
@@ -866,7 +984,7 @@
     // "name, content" toggle, inserted after the textarea
     var lab = document.createElement('label');
     lab.className = 'check';
-    lab.innerHTML = '<input type="checkbox" id="bulk-named"> Each line starts with a file name (<code>name, content</code>)';
+    lab.innerHTML = '<input type="checkbox" id="bulk-named"> Lines may start with a file name, like <code>menu, example.com/menu</code>';
     $('bulk-input').closest('.field').after(lab);
     var userTouched = false;
     $('bulk-named').onchange = function () { userTouched = true; schedule(); };
@@ -874,11 +992,12 @@
       if (!userTouched) {
         var lines = this.value.split(/\r?\n/).filter(function (l) { return l.trim(); });
         var kind = $('bulk-kind').value;
-        $('bulk-named').checked = kind !== 'text' && lines.length > 0 && lines.every(function (l) {
-          var i = l.indexOf(',');
-          if (i <= 0 || !l.slice(i + 1).trim()) return false;
-          var first = l.slice(0, i);
-          return first.length <= 60 && !/:\/\/|@/.test(first);
+        var withComma = lines.filter(function (l) { return l.indexOf(',') > 0; });
+        $('bulk-named').checked = kind !== 'text' && withComma.length > 0 && withComma.every(function (l) {
+          var sp = splitNamed(l.trim());
+          if (!sp || !sp.name || !sp.content) return false;
+          // the name part must not itself look like the content (e.g. "example.com/?q=40.7,-73.9")
+          return sp.name.length <= 60 && !looksLike(kind, sp.name) && !/[\/:@?]/.test(sp.name) && looksLike(kind, sp.content);
         });
       }
       schedule();
@@ -898,13 +1017,13 @@
     var items = bulkItems();
     var st = $('bulk-status');
     if (!items.length) { st.textContent = 'Add at least one line first.'; return; }
-    var fmt = $('bulk-format').value, size = state.exportSize, opts = renderOpts(), ec = effectiveEc();
+    var fmt = $('bulk-format').value, size = +$('bulk-size').value, opts = renderOpts(), ec = effectiveEc();
     var files = [], failed = [], used = {}, i = 0;
     $('bulk-go').disabled = true;
     st.innerHTML = '<div>Making ' + items.length + ' QR codes…</div><div class="bar"><i></i></div>';
     var bar = st.querySelector('i');
     function name(it, idx) {
-      var base = (it.name || it.content).replace(/^https?:\/\//i, '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'qr';
+      var base = (it.name || it.content).replace(/^https?:\/\//i, '').toLowerCase().replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'qr';
       if (!it.name) base = String(idx + 1).padStart(3, '0') + '-' + base;
       var n = base, k = 2;
       while (used[n]) n = base + '-' + (k++);
@@ -918,7 +1037,7 @@
         (function (it, idx) {
           var model;
           try { model = R.buildMatrix(it.payload, ec); } catch (e) { failed.push(it.content + ' (too long)'); return; }
-          if (decodeCanvas(model, opts, 400) !== it.payload) failed.push(it.content + ' (test scan failed)');
+          if (!verify(model, opts, it.payload)) failed.push(it.content + ' (test scan failed)');
           var fn = name(it, idx);
           if (fmt === 'svg') {
             files.push({ name: fn, data: new TextEncoder().encode(R.toSVG(model, opts, size)) });
