@@ -28,6 +28,15 @@ test('analyse tells a solid, transparent or busy background apart', () => {
   for (let x = 0; x < 40; x += 2) busy.data.set(NAVY, x * 4), busy.data.set(NAVY, (39 * 40 + x) * 4);
   for (let y = 0; y < 40; y += 2) busy.data.set(NAVY, y * 40 * 4), busy.data.set(NAVY, (y * 40 + 39) * 4);
   assert.equal(L.analyse(busy).background, 'none');
+  // a photo or texture whose edge only averages out to one grey is not a solid background
+  const photo = image(40, 40, WHITE, RED);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 40 * 40; i++) { const v = 128 + Math.round((rnd() - 0.5) * 70); photo.data.set([v, v + 8, v - 8, 255], i * 4); }
+  assert.equal(L.analyse(photo).background, 'none');
+  // but JPEG-style noise on a plain off-white background still is
+  const jpegish = image(40, 40, WHITE, RED);
+  for (let i = 0; i < 40 * 40; i++) if (jpegish.data[i * 4 + 1] > 200) { const v = 245 + Math.round((rnd() - 0.5) * 12); jpegish.data.set([v, v, v, 255], i * 4); }
+  assert.equal(L.analyse(jpegish).background, 'solid');
   assert.equal(L.analyse(null).background, 'none');
 });
 

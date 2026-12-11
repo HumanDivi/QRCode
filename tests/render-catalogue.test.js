@@ -77,3 +77,19 @@ test('dots behind a logo: kept, cleared in a box, or cleared around the logo out
   assert.equal(dots('shape', { src, aspect: 1 }), box, 'no outline falls back to a box');
   assert.equal(dots('shape', { src, aspect: 1, mask: { w: 2, h: 2, on: [1] } }), box, 'a broken outline is ignored');
 });
+
+test('small images get whole-pixel modules so their edges stay sharp', () => {
+  const model = R.buildMatrix('https://example.com/size-test', 'M'); // 29 modules + 8 quiet zone
+  assert.equal(model.n, 29);
+  const L = R.layout(model, D.renderOptions(D.defaults(), null), 80); // 2.16 px a module
+  assert.equal(L.cell, 2);
+  assert.ok(Number.isInteger(L.ox) && Number.isInteger(L.oy));
+  assert.ok(L.ox >= 4 * 2, 'the leftover pixels go into the quiet zone');
+  // no quiet zone: nowhere to put leftover pixels, so the code keeps its exact size
+  assert.equal(R.layout(model, D.renderOptions(D.update(D.defaults(), { margin: 0 }), null), 80).cell, 80 / 29);
+  // when rounding down would shrink the code by more than a fifth, it isn't done
+  assert.equal(R.layout(model, D.renderOptions(D.defaults(), null), 95).cell, 95 / 37);
+  // big images: the code shrinks by under a module
+  const big = R.layout(model, D.renderOptions(D.defaults(), null), 1024);
+  assert.ok(1024 / 37 - big.cell < 1 && Number.isInteger(big.cell));
+});
