@@ -1,3 +1,46 @@
 # FreeQR
 
 A free QR code generator that runs entirely in your browser. No signup, no watermark, and codes never expire.
+
+**Live:** https://humandivi.github.io/QRCode/
+
+## Why
+
+Many "free" QR generators create *dynamic* codes that point at their own redirect server, then switch them off when a trial ends or put vector downloads behind a paywall. FreeQR makes *static* codes: your link or details are stored in the code itself, so nothing can expire. There is no backend, so WiFi passwords, contacts and logos never leave your device.
+
+## Features
+
+- **11 content types:** website, text, WiFi, contact card (vCard), email, SMS, phone call, WhatsApp, location, calendar event, crypto payment (BTC, ETH, LTC, BCH)
+- **Design:** 8 one-click styles, color presets, any code/background color, linear or radial gradients, transparent background, separate corner colors
+- **Shapes:** 7 dot styles (square, rounded, dots, classy, tiny, lines, diamond) and 5 corner frame and 4 corner center styles
+- **Logo:** upload your own (PNG, JPG, SVG, WebP) or pick a built-in icon; size slider, hide dots behind it, optional white box. Error correction goes to High automatically.
+- **Frames:** label below, label above, outline, or button, with your own text ("SCAN ME", "MENU", "FREE WIFI"…) and colors
+- **Downloads:** PNG, SVG (vector), JPG, PDF at 512 to 4096 px; copy image to clipboard; native share on phones
+- **Built-in test scan:** every preview is decoded in the browser, with warnings for low contrast, inverted colors and a too-small quiet zone
+- **Share links:** copy a link that reopens the same code and design for someone else
+- **Recent codes:** the last 16 codes you downloaded or shared are kept on your device
+- **Bulk mode:** paste a list or load a CSV and download a ZIP of test-scanned codes (optional `name, content` per line for file names)
+
+## Run it
+
+It's a static site with no build step. Open `index.html`, or serve the folder:
+
+```sh
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+To host it for free, enable GitHub Pages for the repository (Settings > Pages > Deploy from a branch > `main`, `/ (root)`).
+
+## Project layout
+
+| Path | What it does |
+|---|---|
+| `index.html`, `css/styles.css` | Page and styles |
+| `js/payloads.js` | Form fields and the exact text each content type encodes (WIFI:, vCard 3.0, mailto:, SMSTO:, iCalendar, BIP21, EIP-681…) |
+| `js/render.js` | Styled rendering: one geometry model drawn as SVG and on canvas |
+| `js/export.js` | Dependency-free ZIP and PDF writers |
+| `js/app.js` | UI state, live preview, test scan, downloads, share links, history, bulk |
+| `vendor/` | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) for encoding and [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0) for the test scan |
+
+QR Code is a registered trademark of DENSO WAVE INCORPORATED.
