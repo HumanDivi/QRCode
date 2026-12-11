@@ -37,22 +37,26 @@ test('each content type encodes the format phones expect', () => {
     ['social', { network: 'linkedin', user: 'jane-doe' }, 'https://www.linkedin.com/in/jane-doe'],
     ['social', { network: 'x', user: 'https://x.com/nasa' }, 'https://x.com/nasa'],
     ['social', { network: 'x', user: 'two words' }, ''],
-    ['paypal', { user: 'jdoe' }, 'https://paypal.me/jdoe'],
-    ['paypal', { user: 'https://www.paypal.me/jdoe', amount: '12.50', currency: 'EUR' }, 'https://paypal.me/jdoe/12.5EUR'],
-    ['paypal', { user: 'jdoe', amount: '5' }, 'https://paypal.me/jdoe/5'],
-    ['paypal', { user: 'not ok!' }, ''],
-    ['upi', { vpa: 'shop@okhdfcbank', name: 'Chai & Co', amount: '49', note: 'Order 42' }, 'upi://pay?pa=shop@okhdfcbank&pn=Chai%20%26%20Co&am=49.00&cu=INR&tn=Order%2042'],
-    ['upi', { vpa: 'me@ybl' }, 'upi://pay?pa=me@ybl&cu=INR'],
-    ['upi', { vpa: 'no-at-sign' }, '']
+    ['social', { network: 'bluesky', user: '@jay.bsky.social' }, 'https://bsky.app/profile/jay.bsky.social'],
+    ['location', { lat: '51.5', lng: '-0.12', format: 'apple' }, 'https://maps.apple.com/?ll=51.5,-0.12&q=51.5,-0.12'],
+    ['location', { lat: '91', lng: '0' }, ''],
+    ['pay', { user: 'jdoe' }, 'https://paypal.me/jdoe'],
+    ['pay', { app: 'paypal', user: 'https://www.paypal.me/jdoe', amount: '12.50', currency: 'EUR' }, 'https://paypal.me/jdoe/12.5EUR'],
+    ['pay', { app: 'paypal', user: 'jdoe', amount: '5' }, 'https://paypal.me/jdoe/5'],
+    ['pay', { app: 'paypal', user: 'not ok!' }, ''],
+    ['pay', { app: 'cashapp', user: '$Jane', amount: '5' }, 'https://cash.app/$Jane/5'],
+    ['pay', { app: 'venmo', user: '@jane-d', amount: '5' }, 'https://venmo.com/u/jane-d'],
+    ['pay', { app: 'venmo', user: 'https://account.venmo.com/u/jane-d' }, 'https://venmo.com/u/jane-d'],
+    ['pay', { app: 'revolut', user: 'jane' }, 'https://revolut.me/jane'],
+    ['pay', { app: 'wise', user: 'wise.com/pay/me/janed' }, 'https://wise.com/pay/me/janed'],
+    ['pay', { app: 'monzo', user: 'jane', amount: '9.5' }, 'https://monzo.me/jane/9.5'],
+    ['pay', { app: 'link', user: 'buy.stripe.com/abc' }, 'https://buy.stripe.com/abc']
   ];
   for (const [type, fields, expected] of cases) assert.equal(P.payload(type, fields), expected, type);
 });
 
 test('an empty form builds nothing', () => {
-  for (const t of P.TYPES) {
-    if (t.id === 'url') continue; // has a default URL
-    assert.equal(P.payload(t.id, {}), '', t.id);
-  }
+  for (const t of P.TYPES) assert.equal(P.payload(t.id, {}), '', t.id);
 });
 
 test('choices are checked against the field options (crafted share links)', () => {
@@ -149,14 +153,38 @@ test('store and social links must point at a real store or network', () => {
 });
 
 test('payment amounts are plain, positive and at most 10 million', () => {
-  assert.equal(P.payload('upi', { vpa: 'shop@okhdfcbank', amount: '1e30' }), 'upi://pay?pa=shop@okhdfcbank&cu=INR');
-  assert.equal(P.payload('upi', { vpa: 'shop@okhdfcbank', amount: '2.5e2' }), 'upi://pay?pa=shop@okhdfcbank&am=250.00&cu=INR');
-  assert.equal(P.payload('paypal', { user: 'johndoe', amount: '1e99' }), 'https://paypal.me/johndoe');
-  assert.equal(P.payload('paypal', { user: 'johndoe', amount: '10000000' }), 'https://paypal.me/johndoe/10000000');
+  assert.equal(P.payload('pay', { user: 'johndoe', amount: '1e99' }), 'https://paypal.me/johndoe');
+  assert.equal(P.payload('pay', { user: 'johndoe', amount: '2.5e2' }), 'https://paypal.me/johndoe/250');
+  assert.equal(P.payload('pay', { user: 'johndoe', amount: '10000000' }), 'https://paypal.me/johndoe/10000000');
 });
 
-test('PayPal links keep a pasted amount, and UPI drops a blank name', () => {
-  assert.equal(P.payload('paypal', { user: 'https://paypal.me/johndoe/5' }), 'https://paypal.me/johndoe/5');
-  assert.equal(P.payload('paypal', { user: 'paypal.me/johndoe/5', amount: '7' }), 'https://paypal.me/johndoe/7');
-  assert.equal(P.payload('upi', { vpa: 'shop@okhdfcbank', name: '   ', note: ' ' }), 'upi://pay?pa=shop@okhdfcbank&cu=INR');
+test('payment links keep a pasted amount and only point at the chosen app', () => {
+  assert.equal(P.payload('pay', { user: 'https://paypal.me/johndoe/5' }), 'https://paypal.me/johndoe/5');
+  assert.equal(P.payload('pay', { user: 'paypal.me/johndoe/5', amount: '7' }), 'https://paypal.me/johndoe/7');
+  assert.equal(P.payload('pay', { app: 'cashapp', user: 'https://cash.app/$jane/7' }), 'https://cash.app/$jane/7');
+  assert.equal(P.payload('pay', { app: 'revolut', user: 'evil.com/jane' }), '');
+  assert.equal(P.payload('pay', { app: 'paypal', user: 'https://paypal.me.evil.com/jdoe' }), '');
+  assert.equal(P.payload('pay', { app: 'link', user: 'javascript:alert(1)' }), '');
+  assert.equal(P.payload('pay', { app: 'link', user: 'ftp://x.example/pay' }), '');
+});
+
+test('nothing in a content type assumes one country', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'payloads.js'), 'utf8');
+  assert.doesNotMatch(src, /upi|INR|₹|rupee/i);
+  for (const t of P.TYPES) for (const fd of t.fields) if (fd.type === 'tel') assert.doesNotMatch(fd.placeholder || '', /\d/, t.id + '.' + fd.id);
+});
+
+test('old PayPal share links and saved codes open as a Payment', () => {
+  const u = P.upgrade('paypal', { user: 'jdoe', amount: '5', currency: 'EUR' });
+  assert.equal(u.type, 'pay');
+  assert.equal(P.payload(u.type, u.fields), 'https://paypal.me/jdoe/5EUR');
+  assert.deepEqual(P.upgrade('url', { url: 'x' }), { type: 'url', fields: { url: 'x' } });
+  assert.doesNotThrow(() => P.upgrade('paypal', null));
+});
+
+test('a field can show only when another field has certain values', () => {
+  const amountField = P.byId('pay').fields.find(f => f.id === 'amount');
+  assert.equal(P.visible(amountField, { app: 'paypal' }), true);
+  assert.equal(P.visible(amountField, { app: 'venmo' }), false);
+  assert.equal(P.visible(P.byId('url').fields[0], {}), true);
 });

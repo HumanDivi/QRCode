@@ -176,21 +176,44 @@
     return { x: cx - w / 2, y: cy - h / 2, w: w, h: h, pad: L.cell * 0.6 };
   }
 
+  // A logo outline: { w, h, on } with on[y * w + x] truthy where the logo has visible pixels.
+  function validMask(mk) {
+    if (!mk || !(mk.w > 0) || !(mk.h > 0) || !mk.on || mk.on.length !== mk.w * mk.h) return null;
+    return mk;
+  }
+  // Does any visible logo pixel fall inside the rectangle (canvas coordinates)?
+  function maskHits(mk, logo, x0, y0, x1, y1) {
+    var sx = mk.w / logo.w, sy = mk.h / logo.h;
+    var i0 = Math.max(0, Math.floor((x0 - logo.x) * sx)), i1 = Math.min(mk.w - 1, Math.ceil((x1 - logo.x) * sx) - 1);
+    var j0 = Math.max(0, Math.floor((y0 - logo.y) * sy)), j1 = Math.min(mk.h - 1, Math.ceil((y1 - logo.y) * sy) - 1);
+    for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) if (mk.on[j * mk.w + i]) return true;
+    return false;
+  }
+
   /* ---------- geometry ---------- */
   function geometry(model, opts, outWidth) {
     var L = layout(model, opts, outWidth);
     var n = model.n, m = model.matrix, c = L.cell;
     var logo = logoBox(model, opts, L);
-    var clear = logo && opts.logo.clear !== false ? {
+    var mode = !logo ? 'none' : opts.logo.clear === false || opts.logo.clear === 'none' ? 'none' : opts.logo.clear === 'shape' ? 'shape' : 'box';
+    var clear = mode !== 'none' ? {
       x0: logo.x - logo.pad, y0: logo.y - logo.pad, x1: logo.x + logo.w + logo.pad, y1: logo.y + logo.h + logo.pad
     } : null;
+    var mask = mode === 'shape' ? validMask(opts.logo.mask) : null;
+    // 'shape' clears only modules that come within `pad` of a visible logo pixel, so dots wrap
+    // around a round or transparent logo. Without a mask (an image with no outline) it is a box.
+    var covered = {};
     function dark(r, cc) {
       return r >= 0 && cc >= 0 && r < n && cc < n && m[r][cc] && !inFinder(r, cc, n) && !cleared(r, cc);
     }
     function cleared(r, cc) {
       if (!clear) return false;
       var x = L.ox + cc * c, y = L.oy + r * c;
-      return x + c > clear.x0 && x < clear.x1 && y + c > clear.y0 && y < clear.y1;
+      if (!(x + c > clear.x0 && x < clear.x1 && y + c > clear.y0 && y < clear.y1)) return false;
+      if (!mask) return true;
+      var k = r * n + cc;
+      if (!(k in covered)) covered[k] = maskHits(mask, logo, x - logo.pad, y - logo.pad, x + c + logo.pad, y + c + logo.pad);
+      return covered[k];
     }
     var style = opts.dotStyle || 'square';
     var dots = [];

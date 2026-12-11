@@ -32,7 +32,13 @@ The words this codebase uses for its concepts. Use them in code, comments, commi
 
 **Logo choice**: the part of a design that names a logo: a built-in icon or an uploaded image (as a data URL). It is saved with the design.
 
-**Logo image**: the loaded image for a logo choice, with its aspect ratio. It exists only while the page runs and is never saved; the app passes it to `renderOptions`.
+**Logo image**: the loaded image for a logo choice, with its aspect ratio and its outline. If the design asks for the background to be removed, it is the cleaned-up picture. It exists only while the page runs and is never saved; the app passes it to `renderOptions`.
+
+**Logo background**: what surrounds an uploaded logo: transparent, solid (one color all along its edges) or neither. The Logo image module (`js/logo.js`) finds it. A solid background can be removed: every pixel connected to the edges that is close to that color becomes transparent, and the outline is softened. A light solid background is removed as soon as the logo is added; a dark or colored one is kept until the person turns the switch on, since it may be part of the logo.
+
+**Logo outline**: a small grid of where a logo has visible pixels. When dots behind the logo are cleared to "Follow the logo", only modules within a little padding of the outline are cleared, so dots wrap around a round or transparent logo. Without an outline it falls back to clearing a box.
+
+**Payment app**: one of the apps the Payment content type can link to (PayPal, Venmo, Cash App, Revolut, Wise, Monzo) or "Other payment link". A static code can only hold a link, so it opens the payment page and the payer confirms there. Only links to the chosen app's own domains are accepted.
 
 **Effective error correction**: the level actually used to encode. It is High whenever there is a logo, because the logo hides part of the code; otherwise it is the level the person chose.
 

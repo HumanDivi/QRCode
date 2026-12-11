@@ -31,7 +31,9 @@
     eyeBalls: [['square', 'Square'], ['rounded', 'Rounded'], ['circle', 'Circle'], ['leaf', 'Leaf']],
     frames: [['none', 'No frame'], ['bottom', 'Label below'], ['top', 'Label above'], ['outline', 'Outline'], ['pill', 'Button']],
     logoIcons: ['link', 'wifi', 'pin', 'mail', 'phone', 'chat', 'calendar', 'user', 'heart', 'star', 'play', 'camera'],
-    ecLevels: ['L', 'M', 'Q', 'H']
+    ecLevels: ['L', 'M', 'Q', 'H'],
+    // what happens to the dots behind a logo: kept, cleared in a box, or cleared around the logo's own outline
+    logoClear: [['none', 'Keep dots'], ['box', 'Clear a box'], ['shape', 'Follow the logo']]
   };
 
   var PRESETS = [
@@ -90,7 +92,7 @@
       gradient: { on: false, type: 'linear', c2: '#4f46e5', angle: LIMITS.angle.dflt },
       eyeColor: { custom: false, frame: '#4f46e5', ball: '#111827' },
       dotStyle: 'square', eyeFrame: 'square', eyeBall: 'square',
-      logo: { kind: null, icon: null, src: null, size: LIMITS.logoSize.dflt, clear: true, backdrop: false },
+      logo: { kind: null, icon: null, src: null, size: LIMITS.logoSize.dflt, clear: 'shape', removeBg: false, backdrop: false },
       frame: { style: 'none', text: 'SCAN ME', color: '#111827', textColor: '#ffffff' },
       ec: 'M', margin: LIMITS.margin.dflt
     };
@@ -111,7 +113,9 @@
     d.eyeFrame = oneOf(raw.eyeFrame, idsOf(CATALOGUE.eyeFrames), 'square');
     d.eyeBall = oneOf(raw.eyeBall, idsOf(CATALOGUE.eyeBalls), 'square');
     d.logo.size = num(l.size, LIMITS.logoSize);
-    d.logo.clear = bool(l.clear, true);
+    // older designs saved clear as true / false
+    d.logo.clear = l.clear === true ? 'box' : l.clear === false ? 'none' : oneOf(l.clear, idsOf(CATALOGUE.logoClear), d.logo.clear);
+    d.logo.removeBg = bool(l.removeBg, false);
     d.logo.backdrop = bool(l.backdrop, false);
     if (l.kind === 'icon' && CATALOGUE.logoIcons.indexOf(l.icon) >= 0) { d.logo.kind = 'icon'; d.logo.icon = l.icon; }
     if (l.kind === 'upload' && typeof l.src === 'string' && /^data:image\/[a-z0-9.+-]+[;,]/i.test(l.src)) { d.logo.kind = 'upload'; d.logo.src = l.src; }
@@ -168,12 +172,14 @@
     return sanitize(d);
   }
 
-  // logo: { icon: 'wifi' } | { src: 'data:image/...' } | null to remove. Size and options are kept.
+  // logo: { icon: 'wifi' } | { src: 'data:image/...', removeBg: true } | null to remove. Size and
+  // the other options are kept. removeBg (uploads only) says whether to make the image's solid
+  // background transparent; whoever loads the image decides that from its pixels.
   function withLogo(design, logo) {
     var d = sanitize(design);
-    d.logo.kind = null; d.logo.icon = null; d.logo.src = null;
+    d.logo.kind = null; d.logo.icon = null; d.logo.src = null; d.logo.removeBg = false;
     if (logo && logo.icon) { d.logo.kind = 'icon'; d.logo.icon = logo.icon; }
-    else if (logo && logo.src) { d.logo.kind = 'upload'; d.logo.src = logo.src; }
+    else if (logo && logo.src) { d.logo.kind = 'upload'; d.logo.src = logo.src; d.logo.removeBg = logo.removeBg === true; }
     return sanitize(d);
   }
 
@@ -201,12 +207,15 @@
     return d;
   }
 
-  // Options for QRRender.toSVG / toCanvas. image is the loaded logo ({ src, aspect }) or null.
+  // Options for QRRender.toSVG / toCanvas. image is the loaded logo or null:
+  // { src, aspect, mask } where mask (optional) is the logo's outline as { w, h, on: [0|1...] },
+  // used when clearing dots to follow the logo.
   function renderOptions(design, image) {
     var o = sanitize(design);
     if (o.logo.kind && image && image.src) {
       o.logo.src = image.src;
       o.logo.aspect = image.aspect > 0 ? image.aspect : 1;
+      o.logo.mask = o.logo.clear === 'shape' && image.mask ? image.mask : null;
     } else o.logo = null;
     return o;
   }
