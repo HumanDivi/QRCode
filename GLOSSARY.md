@@ -1,0 +1,49 @@
+# Glossary
+
+The words this codebase uses for its concepts. Use them in code, comments, commits and reviews.
+
+## Domain
+
+**Content type**: what a QR code holds, such as a website, WiFi network, contact card or crypto payment. Each one is an entry in `js/payloads.js` with its form fields and a `build` function.
+
+**Payload**: the exact text encoded into the code, such as `WIFI:T:WPA;S:Home;P:secret;;`. A content type builds it from the form fields.
+
+**Design**: everything about how a code looks: code and background colors, gradient, corner colors, dot style, corner frame and corner center styles, logo choice, frame, error correction and quiet zone. A design is plain JSON and is owned by the Design module (`js/design.js`). The app only ever holds a valid design.
+
+**Catalogue**: the styles a design may use (dot styles, corner frames, corner centers, frames, built-in logo icons, error correction levels), each with its label. It lives in the Design module, and every id in it has a shape in `js/render.js` (checked by `tests/render-catalogue.test.js`).
+
+**Limits**: the allowed range and default for each number in a design: quiet zone, logo size, gradient angle and frame text length. The controls, the sanitiser and the renderer all read them from the Design module.
+
+**Named change**: a change a person makes in one click that touches several parts of a design: a template (one-click style), a color preset, a frame label chip, or setting or removing a logo. Each is a function in the Design module.
+
+**Template**: a one-click style. It replaces the look but keeps the person's logo, frame text, error correction and quiet zone.
+
+**Preset**: a one-click color choice. It sets code and background colors, turns the gradient on for two-color presets and recolors a frame that is already on.
+
+**Logo choice**: the part of a design that names a logo: a built-in icon or an uploaded image (as a data URL). It is saved with the design.
+
+**Logo image**: the loaded image for a logo choice, with its aspect ratio. It exists only while the page runs and is never saved; the app passes it to `renderOptions`.
+
+**Effective error correction**: the level actually used to encode. It is High whenever there is a logo, because the logo hides part of the code; otherwise it is the level the person chose.
+
+**Portable design**: a design as it goes into a share link: an uploaded logo is left out (it stays on the device) but the logo size is kept.
+
+**Quiet zone**: the empty margin around the code, in modules. Scanners need it to find the code.
+
+**Corner frame / corner center**: the outer ring and inner square of each of the three finder patterns (called `eyeFrame` and `eyeBall` in code).
+
+**Frame**: the optional label around the code, such as "SCAN ME" below it or a button-shaped label.
+
+**Test scan**: decoding the rendered preview in the browser with jsQR and comparing the result with the payload.
+
+## Architecture
+
+These follow the deep-module vocabulary. Avoid "component", "service", "API" and "boundary".
+
+**Module**: anything with an interface and an implementation, from a function to a file.
+
+**Interface**: everything a caller must know to use a module correctly, including its invariants and error modes.
+
+**Seam**: where a module's interface lives; a place where behaviour can change without editing the callers.
+
+**Depth**: how much behaviour sits behind how small an interface.

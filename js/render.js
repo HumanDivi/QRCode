@@ -10,6 +10,9 @@
   /* global qrcode */
   qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
 
+  // defaults and limits come from the Design module, so they can't drift from the controls
+  var LIMITS = global.QRDesign.LIMITS;
+
   var FONT = '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
   function f(n) { return Math.round(n * 100) / 100; }
@@ -123,8 +126,6 @@
         return rectPath(bx, by, s, s, radii(c * 0.9));
       case 'circle':
         return circlePath(bx + s / 2, by + s / 2, s / 2);
-      case 'diamond':
-        return diamondPath(bx - c * 0.45, by - c * 0.45, s + c * 0.9);
       case 'leaf':
         return rectPath(bx, by, s, s, radii(c * 1.3, innerCorner(which)));
       default:
@@ -154,7 +155,7 @@
     if (fs === 'outline') band = { x: 0, y: bw + W, w: T, h: H - W - 2 * bw };
     if (fs === 'pill') { qx = 0; qy = 0; band = { x: 0, y: W, w: T, h: H - W }; }
     if (fs === 'none') { qx = 0; qy = 0; }
-    var margin = Math.max(0, opts.margin == null ? 4 : +opts.margin);
+    var margin = Math.max(0, opts.margin == null ? LIMITS.margin.dflt : +opts.margin);
     var cell = W / (model.n + 2 * margin);
     return {
       frame: fs, T: T, H: H, W: W, bw: bw, qx: qx, qy: qy, band: band,
@@ -166,7 +167,7 @@
   // logo box in canvas coordinates
   function logoBox(model, opts, L) {
     if (!opts.logo || !opts.logo.src) return null;
-    var size = Math.min(0.35, Math.max(0.08, +opts.logo.size || 0.22));
+    var size = Math.min(LIMITS.logoSize.max, Math.max(LIMITS.logoSize.min, +opts.logo.size || LIMITS.logoSize.dflt));
     var area = model.n * L.cell;
     var w = area * size, h = w;
     var aspect = opts.logo.aspect || 1;
@@ -233,7 +234,7 @@
   function frameShapes(L, opts) {
     // returns {outer, inner, pill, text:{x,y,size,color}} in canvas coords
     var fr = opts.frame || {};
-    var text = (fr.text || '').slice(0, 40);
+    var text = (fr.text || '').slice(0, LIMITS.frameText);
     var out = { text: null };
     var R = L.W * 0.06;
     if (L.frame === 'bottom' || L.frame === 'top') {

@@ -32,15 +32,26 @@ python3 -m http.server 8000
 
 To host it for free, enable GitHub Pages for the repository (Settings > Pages > Deploy from a branch > `main`, `/ (root)`).
 
+## Tests
+
+The tests use Node's built-in runner, with nothing to install (Node 18 or newer):
+
+```sh
+npm test
+```
+
 ## Project layout
 
 | Path | What it does |
 |---|---|
 | `index.html`, `css/styles.css` | Page and styles |
 | `js/payloads.js` | Form fields and the exact text each content type encodes (WIFI:, vCard 3.0, mailto:, SMSTO:, iCalendar, BIP21, EIP-681…) |
+| `js/design.js` | The Design module: defaults, the catalogue of styles, limits, sanitising, named changes (template, preset, logo, frame label) and derived values (error correction, render options, share-link form). No DOM. |
 | `js/render.js` | Styled rendering: one geometry model drawn as SVG and on canvas |
 | `js/export.js` | Dependency-free ZIP and PDF writers |
 | `js/app.js` | UI state, live preview, test scan, downloads, share links, history, bulk |
+| `tests/` | Node tests (`npm test`) |
+| `GLOSSARY.md` | The words this codebase uses for its concepts |
 | `vendor/` | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) for encoding and [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0) for the test scan |
 
 QR Code is a registered trademark of DENSO WAVE INCORPORATED.

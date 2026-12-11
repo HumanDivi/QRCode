@@ -1,0 +1,150 @@
+// Tests for the Design module (js/design.js). Run with: npm test
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const D = require('../js/design.js');
+
+const ids = pairs => pairs.map(p => p[0]);
+
+test('defaults are already valid', () => {
+  assert.deepEqual(D.sanitize(D.defaults()), D.defaults());
+});
+
+test('sanitize turns anything into a valid design', () => {
+  for (const raw of [null, undefined, 42, 'x', [], { gradient: 'no', logo: [], frame: 7 }]) {
+    assert.deepEqual(D.sanitize(raw), D.defaults());
+  }
+  const d = D.sanitize({
+    fg: 'red', bg: '#ABCDEF', dotStyle: 'star', eyeFrame: 'diamond', eyeBall: 'diamond',
+    gradient: { on: 'yes', type: 'conic', angle: 9999 },
+    logo: { kind: 'upload', src: 'javascript:alert(1)', size: 5 },
+    frame: { style: 'cloud', text: 'x'.repeat(100) },
+    ec: 'Z', margin: -3
+  });
+  assert.equal(d.fg, D.defaults().fg);
+  assert.equal(d.bg, '#abcdef');
+  assert.equal(d.dotStyle, 'square');
+  assert.equal(d.eyeFrame, 'square');
+  assert.equal(d.eyeBall, 'square');
+  assert.deepEqual(d.gradient, { on: false, type: 'linear', c2: D.defaults().gradient.c2, angle: D.LIMITS.angle.max });
+  assert.equal(d.logo.kind, null);
+  assert.equal(d.logo.src, null);
+  assert.equal(d.logo.size, D.LIMITS.logoSize.max);
+  assert.equal(d.frame.style, 'none');
+  assert.equal(d.frame.text.length, D.LIMITS.frameText);
+  assert.equal(d.ec, 'M');
+  assert.equal(d.margin, D.LIMITS.margin.min);
+});
+
+test('sanitize drops runtime data that older versions saved', () => {
+  const d = D.sanitize({ logo: { kind: 'icon', icon: 'wifi', aspect: 3, src: 'data:image/png;base64,AA' } });
+  assert.equal('aspect' in d.logo, false);
+  assert.equal(d.logo.src, null); // icons have no stored image
+});
+
+test('update edits one part, clamps it, and never changes its input', () => {
+  const before = D.defaults();
+  const snapshot = JSON.stringify(before);
+  const d = D.update(before, { logo: { size: 0.9 }, gradient: { angle: 90 } });
+  assert.equal(d.logo.size, D.LIMITS.logoSize.max);
+  assert.equal(d.gradient.angle, 90);
+  assert.equal(d.gradient.c2, before.gradient.c2);
+  assert.equal(JSON.stringify(before), snapshot);
+  assert.equal(D.update(before, { margin: 7.6 }).margin, 8);
+});
+
+test('every template sets exactly what it declares', () => {
+  function leaves(o, path, out) {
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (v && typeof v === 'object') leaves(v, path.concat(k), out);
+      else out.push([path.concat(k), v]);
+    }
+    return out;
+  }
+  for (const t of D.TEMPLATES) {
+    const d = D.withTemplate(D.defaults(), t.name);
+    for (const [path, v] of leaves(t.d, [], [])) {
+      assert.equal(path.reduce((o, k) => o[k], d), v, `${t.name}: ${path.join('.')}`);
+    }
+  }
+});
+
+test('a template keeps the logo, frame text, error correction and quiet zone', () => {
+  let d = D.withLogo(D.defaults(), { icon: 'heart' });
+  d = D.update(d, { frame: { text: 'MENU' }, ec: 'Q', margin: 2, dotStyle: 'dots' });
+  const t = D.withTemplate(d, 'Scan me');
+  assert.equal(t.logo.icon, 'heart');
+  assert.equal(t.frame.text, 'MENU');
+  assert.equal(t.frame.style, 'bottom');
+  assert.equal(t.ec, 'Q');
+  assert.equal(t.margin, 2);
+  assert.equal(t.dotStyle, 'classy');
+  assert.deepEqual(D.withTemplate(d, 'No such template'), d);
+});
+
+test('presets set colors and only recolor a frame that is on', () => {
+  for (const p of D.PRESETS) {
+    const d = D.withPreset(D.update(D.defaults(), { eyeColor: { custom: true } }), p.name);
+    assert.equal(d.fg, p.fg);
+    assert.equal(d.bg, p.bg || '#ffffff');
+    assert.equal(d.gradient.on, !!p.c2);
+    assert.equal(d.eyeColor.custom, false);
+    assert.equal(d.frame.color, D.defaults().frame.color);
+  }
+  const framed = D.withPreset(D.update(D.defaults(), { frame: { style: 'pill' } }), 'Ocean');
+  assert.equal(framed.frame.color, '#1e3a8a');
+});
+
+test('choosing a frame label turns a frame on', () => {
+  assert.equal(D.withFrameText(D.defaults(), 'MENU').frame.style, 'bottom');
+  const top = D.update(D.defaults(), { frame: { style: 'top' } });
+  assert.equal(D.withFrameText(top, 'MENU').frame.style, 'top');
+});
+
+test('logos: icon, upload, remove, and error correction goes to High', () => {
+  const icon = D.withLogo(D.defaults(), { icon: 'wifi' });
+  assert.deepEqual([icon.logo.kind, icon.logo.icon, icon.logo.src], ['icon', 'wifi', null]);
+  assert.equal(D.hasLogo(icon), true);
+  assert.equal(D.effectiveEc(icon), 'H');
+  assert.equal(D.withLogo(D.defaults(), { icon: 'not-an-icon' }).logo.kind, null);
+
+  const up = D.withLogo(D.update(icon, { logo: { size: 0.3 } }), { src: 'data:image/png;base64,AAAA' });
+  assert.deepEqual([up.logo.kind, up.logo.icon, up.logo.size], ['upload', null, 0.3]);
+
+  const none = D.withLogo(up, null);
+  assert.equal(D.hasLogo(none), false);
+  assert.equal(D.effectiveEc(none), 'M');
+  assert.equal(none.logo.size, 0.3);
+});
+
+test('portable designs leave uploaded images on the device', () => {
+  const up = D.withLogo(D.update(D.defaults(), { logo: { size: 0.3 } }), { src: 'data:image/png;base64,AAAA' });
+  const p = D.portable(up);
+  assert.equal(p.logo.kind, null);
+  assert.equal(p.logo.src, null);
+  assert.equal(p.logo.size, 0.3);
+  const icon = D.withLogo(D.defaults(), { icon: 'star' });
+  assert.deepEqual(D.portable(icon), icon);
+});
+
+test('icons follow the corner color when corners have their own color', () => {
+  assert.equal(D.iconColor(D.defaults()), D.defaults().fg);
+  assert.equal(D.iconColor(D.update(D.defaults(), { eyeColor: { custom: true, frame: '#123456' } })), '#123456');
+});
+
+test('render options take the logo image and its aspect from the loaded image', () => {
+  const icon = D.withLogo(D.defaults(), { icon: 'wifi' });
+  assert.equal(D.renderOptions(icon, null).logo, null);
+  assert.equal(D.renderOptions(D.defaults(), { src: 'data:x', aspect: 2 }).logo, null);
+  const o = D.renderOptions(D.withLogo(D.defaults(), { src: 'data:image/png;base64,AAAA' }), { src: 'data:image/png;base64,AAAA', aspect: 2.5 });
+  assert.equal(o.logo.src, 'data:image/png;base64,AAAA');
+  assert.equal(o.logo.aspect, 2.5);
+});
+
+test('the catalogue only lists valid ids', () => {
+  for (const key of ['dotStyles', 'eyeFrames', 'eyeBalls', 'frames']) {
+    const list = ids(D.CATALOGUE[key]);
+    assert.equal(new Set(list).size, list.length, key + ' has duplicates');
+  }
+});
