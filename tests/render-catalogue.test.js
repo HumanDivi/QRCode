@@ -73,7 +73,8 @@ test('dots behind a logo: kept, cleared in a box, or cleared around the logo out
   };
   const none = dots('none', round), box = dots('box', round), shape = dots('shape', round);
   assert.ok(box < shape && shape < none, `${box} < ${shape} < ${none}`);
-  assert.equal(dots('shape', full), box, 'a fully opaque logo clears the same box');
+  const tight = dots('shape', full);
+  assert.ok(box < tight && tight < shape, `a fully opaque logo clears a box just tighter than White box: ${box} < ${tight} < ${shape}`);
   assert.equal(dots('shape', { src, aspect: 1 }), box, 'no outline falls back to a box');
   assert.equal(dots('shape', { src, aspect: 1, mask: { w: 2, h: 2, on: [1] } }), box, 'a broken outline is ignored');
 });

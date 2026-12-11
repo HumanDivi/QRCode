@@ -208,9 +208,10 @@
       x0: logo.x - logo.pad, y0: logo.y - logo.pad, x1: logo.x + logo.w + logo.pad, y1: logo.y + logo.h + logo.pad
     } : null;
     var mask = mode === 'shape' ? validMask(opts.logo.mask) : null;
-    // 'shape' clears only modules that come within `pad` of a visible logo pixel, so dots wrap
-    // around a round or transparent logo. Without a mask (an image with no outline) it is a box.
-    var covered = {};
+    // 'shape' clears only modules that come within `hug` of a visible logo pixel, so dots wrap
+    // around a round or transparent logo, and show between the lines of a wordmark. Without a mask
+    // (an image with no outline) it is a box.
+    var covered = {}, hug = c * 0.3;
     function dark(r, cc) {
       return r >= 0 && cc >= 0 && r < n && cc < n && m[r][cc] && !inFinder(r, cc, n) && !cleared(r, cc);
     }
@@ -220,7 +221,7 @@
       if (!(x + c > clear.x0 && x < clear.x1 && y + c > clear.y0 && y < clear.y1)) return false;
       if (!mask) return true;
       var k = r * n + cc;
-      if (!(k in covered)) covered[k] = maskHits(mask, logo, x - logo.pad, y - logo.pad, x + c + logo.pad, y + c + logo.pad);
+      if (!(k in covered)) covered[k] = maskHits(mask, logo, x - hug, y - hug, x + c + hug, y + c + hug);
       return covered[k];
     }
     var style = opts.dotStyle || 'square';

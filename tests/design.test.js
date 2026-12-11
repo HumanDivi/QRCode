@@ -151,10 +151,11 @@ test('the catalogue only lists valid ids', () => {
 
 test('clearing behind a logo: old true/false designs still load, and removeBg is only for uploads', () => {
   assert.equal(D.defaults().logo.clear, 'shape');
-  assert.equal(D.sanitize({ logo: { clear: true } }).logo.clear, 'box');
+  assert.equal(D.sanitize({ logo: { clear: true } }).logo.clear, 'shape');
   assert.equal(D.sanitize({ logo: { clear: false } }).logo.clear, 'none');
   assert.equal(D.sanitize({ logo: { clear: 'sideways' } }).logo.clear, 'shape');
-  assert.deepEqual(D.CATALOGUE.logoClear.map(c => c[0]), ['none', 'box', 'shape']);
+  assert.deepEqual(D.CATALOGUE.logoClear.map(c => c[0]), ['none', 'shape', 'box']);
+  D.CATALOGUE.logoClear.forEach(c => assert.ok(c[1] && c[2], c[0] + ' has a label and a description'));
   const up = D.withLogo(D.defaults(), { src: 'data:image/png;base64,AAAA', removeBg: true });
   assert.equal(up.logo.removeBg, true);
   assert.equal(D.withLogo(up, { icon: 'wifi' }).logo.removeBg, false);
@@ -163,4 +164,21 @@ test('clearing behind a logo: old true/false designs still load, and removeBg is
   const mask = { w: 1, h: 1, on: [1] };
   assert.equal(D.renderOptions(up, { src: 'data:x', aspect: 1, mask }).logo.mask, mask);
   assert.equal(D.renderOptions(D.update(up, { logo: { clear: 'box' } }), { src: 'data:x', aspect: 1, mask }).logo.mask, null);
+});
+
+test('a see-through logo never sits in a white box unless the person picks one afterwards', () => {
+  const boxed = D.update(D.defaults(), { logo: { clear: 'box' } });
+  const src = 'data:image/png;base64,AAAA';
+  assert.equal(D.withLogo(boxed, { src }).logo.clear, 'box', 'an opaque upload keeps the box');
+  assert.equal(D.withLogo(boxed, { src, seeThrough: true }).logo.clear, 'shape', 'a transparent upload hugs');
+  assert.equal(D.withLogo(boxed, { src, removeBg: true }).logo.clear, 'shape', 'an upload with its background removed hugs');
+  assert.equal(D.withLogo(D.update(D.defaults(), { logo: { clear: 'none' } }), { src, seeThrough: true }).logo.clear, 'none', 'showing dots is kept');
+  const opaque = D.withLogo(boxed, { src });
+  const removed = D.withLogoBackgroundRemoved(opaque, true);
+  assert.equal(removed.logo.removeBg, true);
+  assert.equal(removed.logo.clear, 'shape');
+  const back = D.withLogoBackgroundRemoved(D.update(removed, { logo: { clear: 'box' } }), false);
+  assert.equal(back.logo.removeBg, false);
+  assert.equal(back.logo.clear, 'box', 'turning removal off leaves the choice alone');
+  assert.equal(D.withLogoBackgroundRemoved(D.withLogo(boxed, { icon: 'wifi' }), true).logo.removeBg, false, 'icons have no background to remove');
 });
