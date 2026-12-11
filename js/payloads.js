@@ -147,27 +147,32 @@
   // The currencies PayPal.Me links accept, in alphabetical order (no country comes first).
   var CURRENCIES = ['AUD', 'BRL', 'CAD', 'CHF', 'CNY', 'CZK', 'DKK', 'EUR', 'GBP', 'HKD', 'HUF', 'ILS', 'JPY', 'MXN', 'MYR', 'NOK', 'NZD', 'PHP', 'PLN', 'SEK', 'SGD', 'THB', 'TWD', 'USD'];
 
-  // Payment apps that have a public "pay me" link. Each one: [id, label, link pattern, domains its
-  // links use, handle rule, placeholder, whether the link can carry an amount]. {u} is the handle.
-  // "link" takes any https payment link (Stripe, Square, Ko-fi, a bank's own page...).
+  // Payment apps that have a public "pay me" link. link: the profile link, where {u} is the
+  // handle; hosts: the domains its links use; handle: what a handle may look like; amount:
+  // whether the link can carry an amount (paypal.me/you/5). "link" takes any https payment
+  // link (Stripe, Square, Ko-fi, a bank's own page...).
   var PAY = [
-    ['paypal', 'PayPal', 'https://paypal.me/{u}', ['paypal.me', 'paypal.com'], /^[a-z0-9]{1,20}$/i, 'yourname', true],
-    ['venmo', 'Venmo', 'https://venmo.com/u/{u}', ['venmo.com'], /^[a-z0-9_-]{2,30}$/i, 'your-name', false],
-    ['cashapp', 'Cash App', 'https://cash.app/${u}', ['cash.app'], /^[a-z][a-z0-9_]{0,19}$/i, '$yourname', true],
-    ['revolut', 'Revolut', 'https://revolut.me/{u}', ['revolut.me', 'revolut.com'], /^[a-z0-9._-]{2,40}$/i, 'yourname', false],
-    ['wise', 'Wise', 'https://wise.com/pay/me/{u}', ['wise.com'], /^[a-z0-9._-]{2,40}$/i, 'yourname', false],
-    ['monzo', 'Monzo', 'https://monzo.me/{u}', ['monzo.me'], /^[a-z0-9._-]{2,40}$/i, 'yourname', true],
-    ['link', 'Other payment link', '', null, null, 'https://pay.example.com/you', false]
+    { id: 'paypal', label: 'PayPal', link: 'https://paypal.me/{u}', hosts: ['paypal.me', 'paypal.com'], handle: /^[a-z0-9]{1,20}$/i, placeholder: 'yourname', amount: true },
+    { id: 'venmo', label: 'Venmo', link: 'https://venmo.com/u/{u}', hosts: ['venmo.com'], handle: /^[a-z0-9_-]{2,30}$/i, placeholder: 'your-name' },
+    { id: 'cashapp', label: 'Cash App', link: 'https://cash.app/${u}', hosts: ['cash.app'], handle: /^[a-z][a-z0-9_]{0,19}$/i, placeholder: '$yourname', amount: true },
+    { id: 'revolut', label: 'Revolut', link: 'https://revolut.me/{u}', hosts: ['revolut.me', 'revolut.com'], handle: /^[a-z0-9._-]{2,40}$/i, placeholder: 'yourname' },
+    { id: 'wise', label: 'Wise', link: 'https://wise.com/pay/me/{u}', hosts: ['wise.com'], handle: /^[a-z0-9._-]{2,40}$/i, placeholder: 'yourname' },
+    { id: 'monzo', label: 'Monzo', link: 'https://monzo.me/{u}', hosts: ['monzo.me'], handle: /^[a-z0-9._-]{2,40}$/i, placeholder: 'yourname', amount: true },
+    { id: 'link', label: 'Other payment link', placeholder: 'https://pay.example.com/you' }
   ];
+  // the path in front of the handle in a pasted profile link: venmo.com/u/x, wise.com/pay/me/x, paypal.com/paypalme/x
+  var PAY_PATH = /^(u|pay\/me|paypalme)\//i;
   function payApp(id) {
-    for (var i = 0; i < PAY.length; i++) if (PAY[i][0] === id) return PAY[i];
+    for (var i = 0; i < PAY.length; i++) if (PAY[i].id === id) return PAY[i];
     return PAY[0];
   }
-  var WITH_AMOUNT = PAY.filter(function (a) { return a[6]; }).map(function (a) { return a[0]; });
+  // a payment link without its scheme, domain and the path in front of the handle: "jdoe/5EUR"
+  function payTail(p) { return stripScheme(p).replace(/^[^/]+\//, '').replace(PAY_PATH, ''); }
+  var WITH_AMOUNT = PAY.filter(function (a) { return a.amount; }).map(function (a) { return a.id; });
 
   var TYPES = [
     {
-      id: 'url', label: 'Website', icon: 'link',
+      id: 'url', label: 'Website', icon: 'link', tint: '#007aff', prompt: 'Type a website address to make your code',
       fields: [
         { id: 'url', label: 'Website address', type: 'url', placeholder: 'example.com', required: true, autofocus: true }
       ],
@@ -176,7 +181,7 @@
       bulk: { field: 'url', looksLike: function (s) { return /^\S+\.\S+$/.test(s) || /^[a-z][a-z0-9+.-]*:\/\//i.test(s); } }
     },
     {
-      id: 'text', label: 'Text', icon: 'text',
+      id: 'text', label: 'Text', icon: 'text', tint: '#8e8e93',
       fields: [
         { id: 'text', label: 'Your text', type: 'textarea', placeholder: 'Type any message', required: true, autofocus: true }
       ],
@@ -185,7 +190,7 @@
       bulk: { field: 'text', looksLike: function (s) { return !!s; } }
     },
     {
-      id: 'wifi', label: 'WiFi', icon: 'wifi',
+      id: 'wifi', label: 'WiFi', icon: 'wifi', tint: '#32ade6',
       fields: [
         { id: 'ssid', label: 'Network name (SSID)', type: 'text', placeholder: 'Network name', required: true, autofocus: true },
         { id: 'password', label: 'Password', type: 'text', placeholder: 'Password', secret: true },
@@ -203,7 +208,7 @@
       fileName: function (f) { return f.ssid; } // never the password
     },
     {
-      id: 'vcard', label: 'Contact', icon: 'user',
+      id: 'vcard', label: 'Contact', icon: 'user', tint: '#ff9500',
       fields: [
         { id: 'first', label: 'First name', type: 'text', half: true, required: true },
         { id: 'last', label: 'Last name', type: 'text', half: true },
@@ -241,7 +246,7 @@
       historyLabel: function (f) { return [f.first, f.last].filter(Boolean).join(' ') || f.org; }
     },
     {
-      id: 'email', label: 'Email', icon: 'mail',
+      id: 'email', label: 'Email', icon: 'mail', tint: '#5e5ce6',
       fields: [
         { id: 'to', label: 'Send to', type: 'email', placeholder: 'name@example.com', required: true },
         { id: 'subject', label: 'Subject', type: 'text' },
@@ -255,7 +260,7 @@
       bulk: { field: 'to', looksLike: function (s) { return /^[^\s@]+@[^\s@]+$/.test(s); } }
     },
     {
-      id: 'sms', label: 'SMS', icon: 'sms',
+      id: 'sms', label: 'SMS', icon: 'sms', tint: '#34c759',
       fields: [
         { id: 'number', label: 'Phone number', type: 'tel', placeholder: '+ country code and number', required: true },
         { id: 'message', label: 'Message', type: 'textarea' }
@@ -268,7 +273,7 @@
       fileName: function (f) { return phone(f.number); }
     },
     {
-      id: 'phone', label: 'Phone', icon: 'phone',
+      id: 'phone', label: 'Phone', icon: 'phone', tint: '#00c7be',
       fields: [
         { id: 'number', label: 'Phone number', type: 'tel', placeholder: '+ country code and number', required: true }
       ],
@@ -277,7 +282,7 @@
       bulk: { field: 'number', looksLike: function (s) { return /^\+?[\d\s().-]{5,}$/.test(s); } }
     },
     {
-      id: 'whatsapp', label: 'WhatsApp', icon: 'chat',
+      id: 'whatsapp', label: 'WhatsApp', icon: 'chat', tint: '#30b956',
       fields: [
         { id: 'number', label: 'WhatsApp number (with country code)', type: 'tel', placeholder: '+ country code and number', required: true },
         { id: 'message', label: 'Pre-filled message', type: 'textarea' }
@@ -291,7 +296,7 @@
       fileName: function (f) { return digits(f.number); }
     },
     {
-      id: 'location', label: 'Location', icon: 'pin',
+      id: 'location', label: 'Location', icon: 'pin', tint: '#ff3b30',
       fields: [
         { id: 'lat', label: 'Latitude', type: 'number', half: true, placeholder: '-90 to 90', step: 'any', required: true },
         { id: 'lng', label: 'Longitude', type: 'number', half: true, placeholder: '-180 to 180', step: 'any', required: true },
@@ -308,7 +313,7 @@
       historyLabel: function (f) { return parseFloat(f.lat) + ', ' + parseFloat(f.lng); }
     },
     {
-      id: 'event', label: 'Event', icon: 'calendar',
+      id: 'event', label: 'Event', icon: 'calendar', tint: '#ff2d55',
       fields: [
         { id: 'summary', label: 'Event title', type: 'text', required: true },
         { id: 'start', label: 'Starts', type: 'datetime-local', half: true },
@@ -339,7 +344,7 @@
       historyLabel: function (f) { return f.summary; }
     },
     {
-      id: 'crypto', label: 'Crypto', icon: 'coin',
+      id: 'crypto', label: 'Crypto', icon: 'coin', tint: '#ff9f0a',
       fields: [
         { id: 'coin', label: 'Currency', type: 'select', options: [['bitcoin', 'Bitcoin (BTC)'], ['ethereum', 'Ethereum (ETH)'], ['litecoin', 'Litecoin (LTC)'], ['bitcoincash', 'Bitcoin Cash (BCH)']], value: 'bitcoin' },
         { id: 'address', label: 'Wallet address', type: 'text', required: true },
@@ -362,7 +367,7 @@
       fileName: function (f) { return f.coin; }
     },
     {
-      id: 'app', label: 'App store', icon: 'app',
+      id: 'app', label: 'App store', icon: 'app', tint: '#0a7aff',
       fields: [
         { id: 'store', label: 'Store', type: 'select', options: [['apple', 'Apple App Store (iPhone, iPad, Mac)'], ['google', 'Google Play (Android)']], value: 'apple' },
         { id: 'app', label: 'App link or ID', type: 'text', required: true, placeholder: 'id310633997, com.whatsapp, or the store link',
@@ -382,7 +387,7 @@
       fileName: function (f) { return f.store + '-' + afterHost(f.app); }
     },
     {
-      id: 'social', label: 'Social', icon: 'social',
+      id: 'social', label: 'Social', icon: 'social', tint: '#bf5af2',
       fields: [
         { id: 'network', label: 'Network', type: 'select', options: SOCIAL.map(function (n) { return [n[0], n[1]]; }), value: 'instagram' },
         { id: 'user', label: 'Username or profile link', type: 'text', required: true, placeholder: '@yourname' }
@@ -403,11 +408,11 @@
       fileName: function (f) { return f.network + '-' + handle(afterHost(f.user)); }
     },
     {
-      id: 'pay', label: 'Payment', icon: 'wallet',
+      id: 'pay', label: 'Payment', icon: 'wallet', tint: '#00a383',
       fields: [
-        { id: 'app', label: 'Pay with', type: 'select', options: PAY.map(function (a) { return [a[0], a[1]]; }), value: 'paypal' },
+        { id: 'app', label: 'Pay with', type: 'select', options: PAY.map(function (a) { return [a.id, a.label]; }), value: 'paypal' },
         { id: 'user', label: 'Username or payment link', type: 'text', required: true, autofocus: true,
-          placeholder: PAY[0][5], placeholderFor: PAY.reduce(function (o, a) { o[a[0]] = a[5]; return o; }, {}),
+          placeholder: PAY[0].placeholder, placeholderFor: PAY.reduce(function (o, a) { o[a.id] = a.placeholder; return o; }, {}),
           labelFor: { link: 'Payment link' },
           hint: 'A static code can only hold a link, so it opens your payment page and the payer confirms there. Nothing is charged by scanning.' },
         { id: 'amount', label: 'Amount (optional)', type: 'number', step: 'any', half: true, showIf: { app: WITH_AMOUNT } },
@@ -417,25 +422,25 @@
       build: function (f) {
         var a = payApp(f.app), v = String(f.user || '').trim();
         if (!v) return '';
-        if (a[0] === 'link') {
+        if (a.id === 'link') {
           var u;
           try { u = new URL(normalizeUrl(v)); } catch (e) { return ''; }
           return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
         }
         var pasted = isLink(v);
-        if (pasted && !linkTo(v, a[3])) return ''; // a link to some other site, or a look-alike domain
+        if (pasted && !linkTo(v, a.hosts)) return ''; // a link to some other site, or a look-alike domain
         // "yourname", "@yourname", "$yourname" or a pasted link, which may carry an amount: paypal.me/yourname/5
-        var rest = pasted ? afterHost(v).replace(/^(u|pay\/me|paypalme)\//i, '') : v;
+        var rest = pasted ? afterHost(v).replace(PAY_PATH, '') : v;
         var parts = rest.replace(/^[@$~]+/, '').split(/[/?#]/);
         var h = parts[0];
-        if (!a[4].test(h)) return '';
-        var amt = a[6] ? amount(f.amount) || amount((parts[1] || '').replace(/[a-z]+$/i, '')) : '';
-        var link = a[2].replace('{u}', h);
+        if (!a.handle.test(h)) return '';
+        var amt = a.amount ? amount(f.amount) || amount((parts[1] || '').replace(/[a-z]+$/i, '')) : '';
+        var link = a.link.replace('{u}', h);
         if (!amt) return link;
-        return link + '/' + amt + (a[0] === 'paypal' ? f.currency || '' : '');
+        return link + '/' + amt + (a.id === 'paypal' ? f.currency || '' : '');
       },
-      historyLabel: function (f, p) { return f.app === 'link' ? stripScheme(p) : payApp(f.app)[1] + ' ' + stripScheme(p).replace(/^[^/]+\/(u\/|pay\/me\/)?/, ''); },
-      fileName: function (f, p) { return f.app + '-' + stripScheme(p).replace(/^[^/]+\/(u\/|pay\/me\/)?/, ''); }
+      historyLabel: function (f, p) { return f.app === 'link' ? stripScheme(p) : payApp(f.app).label + ' ' + payTail(p); },
+      fileName: function (f, p) { return f.app + '-' + payTail(p); }
     }
   ];
 
@@ -448,6 +453,20 @@
       return { type: 'pay', fields: { app: 'paypal', user: f.user, amount: f.amount, currency: f.currency } };
     }
     return { type: typeId, fields: raw };
+  }
+
+  // Every type's saved fields from an older version -> fields this version understands:
+  // PayPal's fields move to the Payment type, and the website field, which used to start
+  // filled in with https://example.com, starts empty.
+  function upgradeSaved(byType) {
+    var out = {};
+    if (!byType || typeof byType !== 'object') return out;
+    Object.keys(byType).forEach(function (t) {
+      var u = upgrade(t, byType[t]);
+      if (byId(u.type).id === u.type && !(u.type in out && t !== u.type)) out[u.type] = u.fields;
+    });
+    if (out.url && out.url.url === 'https://example.com') { out.url = Object.assign({}, out.url); delete out.url.url; }
+    return out;
   }
 
   // Whether a field shows for the current values of the others (the Payment amount only for apps whose links carry one).
@@ -543,6 +562,7 @@
     TYPES: TYPES,
     byId: byId,
     upgrade: upgrade,
+    upgradeSaved: upgradeSaved,
     visible: visible,
     defaults: defaults,
     sanitizeFields: sanitizeFields,

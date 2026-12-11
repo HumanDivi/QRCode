@@ -119,6 +119,7 @@
     d.logo.backdrop = bool(l.backdrop, false);
     if (l.kind === 'icon' && CATALOGUE.logoIcons.indexOf(l.icon) >= 0) { d.logo.kind = 'icon'; d.logo.icon = l.icon; }
     if (l.kind === 'upload' && typeof l.src === 'string' && /^data:image\/[a-z0-9.+-]+[;,]/i.test(l.src)) { d.logo.kind = 'upload'; d.logo.src = l.src; }
+    if (d.logo.kind !== 'upload') d.logo.removeBg = false; // only an uploaded picture has a background to remove
     d.frame = {
       style: oneOf(fr.style, idsOf(CATALOGUE.frames), 'none'),
       text: typeof fr.text === 'string' ? fr.text.slice(0, LIMITS.frameText) : 'SCAN ME',

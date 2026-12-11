@@ -182,6 +182,18 @@ test('old PayPal share links and saved codes open as a Payment', () => {
   assert.doesNotThrow(() => P.upgrade('paypal', null));
 });
 
+test('fields saved by older versions are upgraded', () => {
+  const u = P.upgradeSaved({ paypal: { user: 'jdoe' }, url: { url: 'https://example.com' }, upi: { vpa: 'x@y' }, text: { text: 'hi' } });
+  assert.deepEqual(u, { pay: { app: 'paypal', user: 'jdoe', amount: undefined, currency: undefined }, url: {}, text: { text: 'hi' } });
+  assert.deepEqual(P.upgradeSaved({ url: { url: 'https://example.com/menu' } }), { url: { url: 'https://example.com/menu' } });
+  assert.equal(P.upgradeSaved({ paypal: { user: 'old' }, pay: { app: 'venmo', user: 'new' } }).pay.user, 'new', 'a saved Payment wins');
+  assert.deepEqual(P.upgradeSaved(null), {});
+});
+
+test('every content type has an icon and a tile color', () => {
+  for (const t of P.TYPES) { assert.ok(t.icon, t.id); assert.match(t.tint, /^#[0-9a-f]{6}$/, t.id); }
+});
+
 test('a field can show only when another field has certain values', () => {
   const amountField = P.byId('pay').fields.find(f => f.id === 'amount');
   assert.equal(P.visible(amountField, { app: 'paypal' }), true);

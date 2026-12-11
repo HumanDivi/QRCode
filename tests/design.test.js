@@ -158,6 +158,8 @@ test('clearing behind a logo: old true/false designs still load, and removeBg is
   const up = D.withLogo(D.defaults(), { src: 'data:image/png;base64,AAAA', removeBg: true });
   assert.equal(up.logo.removeBg, true);
   assert.equal(D.withLogo(up, { icon: 'wifi' }).logo.removeBg, false);
+  assert.equal(D.update(D.withLogo(D.defaults(), { icon: 'wifi' }), { logo: { removeBg: true } }).logo.removeBg, false);
+  assert.equal(D.sanitize({ logo: { removeBg: true } }).logo.removeBg, false);
   const mask = { w: 1, h: 1, on: [1] };
   assert.equal(D.renderOptions(up, { src: 'data:x', aspect: 1, mask }).logo.mask, mask);
   assert.equal(D.renderOptions(D.update(up, { logo: { clear: 'box' } }), { src: 'data:x', aspect: 1, mask }).logo.mask, null);

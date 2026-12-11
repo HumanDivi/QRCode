@@ -7,9 +7,7 @@
   var LOCALE = navigator.language || '';
   // a mouse or trackpad: safe to put the cursor in a field without popping up a phone keyboard
   var finePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
-  // each content type's icon tile color
-  var TINTS = { url: '#007aff', text: '#8e8e93', wifi: '#32ade6', vcard: '#ff9500', email: '#5e5ce6', sms: '#34c759', phone: '#00c7be',
-    whatsapp: '#30b956', location: '#ff3b30', event: '#ff2d55', crypto: '#ff9f0a', app: '#0a7aff', social: '#bf5af2', pay: '#3a3a3c' };
+
   var $ = function (id) { return document.getElementById(id); };
 
   /* ---------- icons (24x24, stroked) ---------- */
@@ -67,10 +65,14 @@
     if (l.kind === 'upload' && l.src) return l.src;
     return null;
   }
-  // what the current design needs from the image: the source and whether to remove its background
+  function wantsBgRemoved() {
+    var l = state.design.logo;
+    return l.kind === 'upload' && l.removeBg;
+  }
+  // identifies the logo image the current design needs: its source, and whether its background is removed
   function logoKey() {
-    var src = logoSrc(), l = state.design.logo;
-    return src ? src + (l.kind === 'upload' && l.removeBg ? '#nobg' : '') : null;
+    var src = logoSrc();
+    return src ? (wantsBgRemoved() ? 'nobg:' : 'asis:') + src : null;
   }
   function loadImage(src, ok, fail) {
     var img = new Image();
@@ -89,7 +91,7 @@
     try { return { canvas: c, ctx: ctx, data: ctx.getImageData(0, 0, c.width, c.height) }; } catch (e) { return null; }
   }
   function refreshLogo(cb) {
-    var key = logoKey(), src = logoSrc(), removeBg = /#nobg$/.test(key || '');
+    var key = logoKey(), src = logoSrc(), removeBg = wantsBgRemoved();
     if (!key) { logoImg = null; logoMask = null; logoInfo = null; if (cb) cb(); return; }
     if (logoImg && logoImg._key === key) { if (cb) cb(); return; }
     function failed() {
@@ -100,7 +102,7 @@
     loadImage(src, function (img) {
       if (logoKey() !== key) return;
       var px = pixelsOf(img, 600);
-      var info = px ? LG.analyse(px.data) : { background: 'none' };
+      var info = px ? analysed(src, px.data) : { background: 'none' };
       function done(finalImg, pixels) {
         if (logoKey() !== key) return;
         finalImg._key = key;
@@ -205,7 +207,7 @@
   function emptyText() {
     if (state.mode === 'bulk') return 'Paste your list to see the first code';
     var t = P.byId(state.type);
-    return t.id === 'url' ? 'Type a website address to make your code' : 'Fill in the ' + t.label.toLowerCase() + ' details to make your code';
+    return t.prompt || 'Fill in the ' + t.label.toLowerCase() + ' details to make your code';
   }
   function showEmpty(text, scanKind, scanText) {
     lastModel = null;
@@ -265,13 +267,15 @@
     $('toast').classList.toggle('above-dock', on);
     $('dock-title').textContent = lastModel ? (P.label(state.type, fieldsFor(state.type)) || 'Your QR code') : 'Your QR code';
   }
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(function (es) {
-      previewAway = !es[0].isIntersecting && es[0].boundingClientRect.top < 0;
-      updateDock();
-    }).observe($('preview-stage'));
-    window.addEventListener('resize', updateDock);
+  // checked on scroll rather than with an IntersectionObserver, which misses a jump straight past the preview
+  var dockFrame = 0;
+  function checkPreviewAway() {
+    dockFrame = 0;
+    var away = $('preview-stage').getBoundingClientRect().bottom < 0;
+    if (away !== previewAway) { previewAway = away; updateDock(); }
   }
+  window.addEventListener('scroll', function () { if (!dockFrame) dockFrame = requestAnimationFrame(checkPreviewAway); }, { passive: true });
+  window.addEventListener('resize', function () { checkPreviewAway(); updateDock(); });
   $('mini-preview').onclick = function () { $('preview-stage').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   function setDownloadsEnabled(on) {
     ['download', 'dock-download', 'copy-img', 'share-link', 'share-native'].forEach(function (id) { $(id).disabled = !on; });
@@ -368,7 +372,7 @@
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', t.id === state.type);
       b.dataset.type = t.id;
-      b.innerHTML = '<span class="tile" style="--tint:' + (TINTS[t.id] || '#8e8e93') + '">' + iconSvg(t.icon) + '</span><span>' + escHtml(t.label) + '</span>';
+      b.innerHTML = '<span class="tile" style="--tint:' + (t.tint || '#8e8e93') + '">' + iconSvg(t.icon) + '</span><span>' + escHtml(t.label) + '</span>';
       b.onclick = function () {
         if (state.type === t.id) return;
         state.type = t.id; buildTypeGrid(); buildForm(); schedule();
@@ -552,6 +556,7 @@
       b.title = name;
       b.innerHTML = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="currentColor"/><g transform="translate(11 11) scale(1.083)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[name] + '"/></g></svg>';
       b.onclick = function () {
+        uploads++;
         state.design = D.withLogo(state.design, { icon: name });
         designChanged();
       };
@@ -726,6 +731,7 @@
       toast('Design reset');
     };
     $('logo-remove').onclick = function () {
+      uploads++;
       state.design = D.withLogo(state.design, null);
       designChanged();
     };
@@ -780,13 +786,21 @@
   // A new upload: if it sits on a plain light background (a logo saved as JPG, say), that
   // background is removed straight away so the logo floats on the code. A dark or colored
   // background is kept, since it may be part of the logo; the switch can remove it.
+  var lastAnalysis = null, uploads = 0;
+  // the background of an image, looked at once per image
+  function analysed(src, pixels) {
+    if (!lastAnalysis || lastAnalysis.src !== src) lastAnalysis = { src: src, info: LG.analyse(pixels) };
+    return lastAnalysis.info;
+  }
   function useLogo(src) {
+    var mine = ++uploads; // if another image is chosen while this one loads, the newer one wins
     loadImage(src, function (img) {
-      var px = pixelsOf(img, 600), info = px ? LG.analyse(px.data) : { background: 'none' };
+      if (mine !== uploads) return;
+      var px = pixelsOf(img, 600), info = px ? analysed(src, px.data) : { background: 'none' };
       var auto = info.background === 'solid' && info.light;
       state.design = D.withLogo(state.design, { src: src, removeBg: auto });
       designChanged(function () { toast(auto ? 'Logo added. Its white background was removed.' : 'Logo added'); });
-    }, function () { toast('That image could not be loaded'); });
+    }, function () { if (mine === uploads) toast('That image could not be loaded'); });
   }
 
   /* ---------- downloads ---------- */
@@ -971,12 +985,14 @@
     var s = { v: 1, t: state.type, f: fieldsFor(state.type), d: D.portable(state.design) };
     return location.origin + location.pathname + '#s=' + b64urlEncode(JSON.stringify(s));
   }
+  // true when a share link was loaded, 'old' when it was for a type FreeQR no longer has
+  // (its design still loads), false when there is no share link
   function loadFromHash() {
     var m = location.hash.match(/#s=([A-Za-z0-9_-]+)/);
     if (!m) return false;
     try {
       var s = JSON.parse(b64urlDecode(m[1]));
-      applySaved(s.t, s.f, s.d);
+      if (!applySaved(s.t, s.f, s.d)) return 'old';
       return true;
     } catch (e) { return false; }
   }
@@ -1019,10 +1035,7 @@
       var s = JSON.parse(localStorage.getItem(LS_STATE) || 'null');
       if (!s) return;
       state.fields = {};
-      var saved = s.fields && typeof s.fields === 'object' ? s.fields : {};
-      // older versions: PayPal had its own type, and the website field started filled in with an example
-      if (saved.paypal && !saved.pay) saved.pay = P.upgrade('paypal', saved.paypal).fields;
-      if (saved.url && saved.url.url === 'https://example.com') delete saved.url.url;
+      var saved = P.upgradeSaved(s.fields); // fields saved by older versions
       P.TYPES.forEach(function (t) { if (saved[t.id]) state.fields[t.id] = P.withoutSecrets(t.id, saved[t.id]); });
       if (s.type) state.type = P.byId(P.upgrade(s.type).type).id;
       if (s.design) state.design = D.sanitize(s.design);
@@ -1251,12 +1264,14 @@
   renderHistory();
   refreshLogo(function () { syncDesignUI(); render(); });
   if (!location.hash) focusFirstField();
+  var OLD_LINK = 'This link is for a kind of code FreeQR no longer makes. Its design was loaded.';
   if (fromLink) {
-    toast('Loaded a shared QR code');
+    toast(fromLink === 'old' ? OLD_LINK : 'Loaded a shared QR code');
     history.replaceState(null, '', location.pathname + location.search);
   }
   window.addEventListener('hashchange', function () {
-    if (loadFromHash()) { buildTypeGrid(); buildForm(); designChanged(); }
+    var got = loadFromHash();
+    if (got) { buildTypeGrid(); buildForm(); designChanged(); if (got === 'old') toast(OLD_LINK); }
   });
   // exposed for automated tests
   window.FreeQR = { state: state, currentPayload: currentPayload, render: render, logoInfo: function () { return logoInfo; } };
