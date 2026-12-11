@@ -26,7 +26,7 @@ Many "free" QR generators create *dynamic* codes that point at their own redirec
 
 ## Install it as an app
 
-FreeQR is an installable web app (PWA). Once installed it opens in its own window and works with no internet connection.
+FreeQR works fully in the browser; installing is optional. It is an installable web app (PWA): once installed it opens in its own window and works with no internet connection. The page says so under the headline and in an "Install it, if you like" section near the bottom, which highlights the steps for the browser you're using and offers the browser's own install prompt where there is one.
 
 - **Chrome or Edge (Windows, Mac, Linux, Android, ChromeOS):** click **Install app** in the page header, or the install icon in the address bar.
 - **Safari on iPhone or iPad:** tap **Share**, then **Add to Home Screen**.
