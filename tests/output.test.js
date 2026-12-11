@@ -91,3 +91,16 @@ test('SVG gets a physical width only in print mode', () => {
   assert.deepEqual(O.svgWidth({ mode: 'print', unit: 'cm', size: 5 }), { width: 5, unit: 'cm' });
   assert.deepEqual(O.svgWidth({ mode: 'print', unit: 'in', size: 2 }), { width: 2, unit: 'in' });
 });
+
+test('print sizes start in inches only where inches are used', () => {
+  assert.equal(O.defaults().unit, 'cm');
+  assert.equal(O.defaults('en-GB').unit, 'cm');
+  assert.equal(O.defaults('de-DE').unit, 'cm');
+  assert.equal(O.defaults('hi-IN').unit, 'cm');
+  assert.equal(O.defaults('en-US').unit, 'in');
+  assert.equal(O.defaults('es-US').unit, 'in');
+  assert.equal(O.defaults('zh-Hant-US').unit, 'in');
+  assert.equal(O.defaults('en-US').size, O.LIMITS.size.in.dflt);
+  assert.equal(O.sanitize(null, 'en-US').unit, 'in');
+  assert.equal(O.sanitize({ unit: 'cm' }, 'en-US').unit, 'cm'); // a saved choice wins
+});

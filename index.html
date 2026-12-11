@@ -2,12 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>FreeQR · Free QR Code Generator (no signup, never expires)</title>
-  <meta name="description" content="Make QR codes for links, WiFi, contacts, email, SMS, WhatsApp, locations, events and crypto. Custom colors, gradients, logos, shapes and frames. Download PNG, SVG, JPG or PDF. Free forever, no signup, codes never expire.">
+  <meta name="description" content="Make QR codes for links, WiFi, contacts, email, SMS, WhatsApp, locations, events, payments and crypto. Custom colors, gradients, logos, shapes and frames. Download PNG, SVG, JPG or PDF. Free forever, no signup, codes never expire.">
   <meta property="og:title" content="FreeQR · Free QR Code Generator">
   <meta property="og:description" content="Free QR codes that never expire. No signup, no watermark, nothing leaves your browser.">
-  <meta name="theme-color" content="#4f46e5">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -21,124 +23,139 @@
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="./" aria-label="FreeQR home">
-        <img src="assets/favicon.svg" alt="" width="34" height="34">
-        <span>Free<b>QR</b></span>
+        <img src="assets/favicon.svg" alt="" width="28" height="28">
+        <span>FreeQR</span>
       </a>
-      <ul class="promises" aria-label="What you get">
-        <li>Free forever</li>
-        <li>No signup</li>
-        <li>Never expires</li>
-        <li>No watermark</li>
-        <li>Works offline</li>
-      </ul>
     </div>
   </header>
 
   <main class="wrap">
     <section class="hero">
-      <h1>Make a QR code in seconds. <span>Keep it forever.</span></h1>
-      <p>Your QR code holds your content directly, so it can't be switched off, paywalled or expire. Everything runs in your browser; nothing is uploaded.</p>
+      <h1>QR codes that last forever.</h1>
+      <p>Beautiful, free and private. Your content lives inside the code, so it can never expire, be paywalled or switched off.</p>
+      <ul class="promises" aria-label="What you get">
+        <li>Free forever</li>
+        <li>No sign-up</li>
+        <li>No watermark</li>
+        <li>Never expires</li>
+        <li>Works offline</li>
+      </ul>
+      <p class="hero-note">Runs right here in your browser. Nothing to install. <a href="#install">Want it as an app?</a></p>
     </section>
 
     <div class="layout">
       <!-- ============ EDITOR ============ -->
       <div class="editor">
-        <div class="mode-tabs" role="tablist" aria-label="Mode">
-          <button role="tab" class="mode-tab active" data-mode="single" aria-selected="true">Single QR code</button>
-          <button role="tab" class="mode-tab" data-mode="bulk" aria-selected="false">Bulk (many at once)</button>
-        </div>
-
-        <section class="card" id="content-card">
-          <h2><span class="step">1</span> What should it open?</h2>
-          <div class="type-grid" id="type-grid" role="radiogroup" aria-label="QR code type"></div>
-          <form id="content-form" class="fields" autocomplete="off" onsubmit="return false"></form>
-        </section>
-
-        <section class="card hidden" id="bulk-card">
-          <h2><span class="step">1</span> Paste your list</h2>
-          <p class="hint">One item per line. To name the files, use <code>name, content</code>. Every code uses the design you pick below and is test-scanned before it goes in the ZIP.</p>
-          <div class="field">
-            <label for="bulk-kind">Each line is a</label>
-            <select id="bulk-kind">
-              <option value="url">Website URL</option>
-              <option value="text">Plain text</option>
-              <option value="phone">Phone number</option>
-              <option value="email">Email address</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="bulk-input">Items</label>
-            <textarea id="bulk-input" rows="8" placeholder="menu, https://example.com/menu&#10;wifi-guide, https://example.com/wifi&#10;https://example.com/contact"></textarea>
-          </div>
-          <div class="row gap">
-            <label class="btn ghost file-btn">Load .csv / .txt<input type="file" id="bulk-file" accept=".csv,.txt,text/csv,text/plain" hidden></label>
-            <div class="field inline">
-              <label for="bulk-format">Format</label>
-              <select id="bulk-format"><option value="png">PNG</option><option value="svg">SVG</option></select>
+        <section class="card" id="content-card" aria-labelledby="content-title">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Step 1</p>
+              <h2 id="content-title">What should it open?</h2>
             </div>
-            <button class="btn primary" id="bulk-go" type="button">Generate ZIP</button>
+            <div class="seg mode-tabs" role="tablist" aria-label="Mode">
+              <button type="button" role="tab" class="mode-tab active" data-mode="single" aria-selected="true">One code</button>
+              <button type="button" role="tab" class="mode-tab" data-mode="bulk" aria-selected="false">Many</button>
+            </div>
           </div>
-          <div id="bulk-status" class="bulk-status" aria-live="polite"></div>
+          <div id="single-pane">
+            <div class="type-grid" id="type-grid" role="radiogroup" aria-label="QR code type"></div>
+            <form id="content-form" class="fields" autocomplete="off" onsubmit="return false"></form>
+          </div>
+          <div id="bulk-card" class="hidden">
+            <p class="hint">One item per line. To name the files, write <code>name, content</code>. Every code uses your design and is test-scanned before it goes in the ZIP.</p>
+            <div class="fields">
+              <div class="field">
+                <label for="bulk-kind">Each line is a</label>
+                <select id="bulk-kind">
+                  <option value="url">Website address</option>
+                  <option value="text">Plain text</option>
+                  <option value="phone">Phone number</option>
+                  <option value="email">Email address</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="bulk-input">Items</label>
+                <textarea id="bulk-input" rows="7" placeholder="menu, example.com/menu&#10;wifi-guide, example.com/wifi&#10;example.com/contact"></textarea>
+              </div>
+            </div>
+            <div class="row gap bulk-actions">
+              <label class="btn quiet file-btn">Load .csv or .txt<input type="file" id="bulk-file" accept=".csv,.txt,text/csv,text/plain" hidden></label>
+              <div class="field inline">
+                <label for="bulk-format">Format</label>
+                <select id="bulk-format"><option value="png">PNG</option><option value="svg">SVG</option></select>
+              </div>
+              <button class="btn primary" id="bulk-go" type="button">Make ZIP</button>
+            </div>
+            <div id="bulk-status" class="bulk-status" aria-live="polite"></div>
+          </div>
         </section>
 
-        <section class="card" id="design-card">
-          <h2><span class="step">2</span> Make it yours</h2>
+        <section class="card" id="design-card" aria-labelledby="design-title">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Step 2</p>
+              <h2 id="design-title">Make it yours</h2>
+            </div>
+            <button type="button" class="link-btn" id="reset-design">Reset</button>
+          </div>
           <div class="templates" id="templates" aria-label="Quick styles"></div>
-          <div class="design-tabs" role="tablist" aria-label="Design options">
-            <button role="tab" class="dtab active" data-tab="colors" aria-selected="true">Colors</button>
-            <button role="tab" class="dtab" data-tab="shapes" aria-selected="false">Shapes</button>
-            <button role="tab" class="dtab" data-tab="logo" aria-selected="false">Logo</button>
-            <button role="tab" class="dtab" data-tab="frame" aria-selected="false">Frame</button>
-            <button role="tab" class="dtab" data-tab="advanced" aria-selected="false">Advanced</button>
+          <div class="seg design-tabs" role="tablist" aria-label="Design options">
+            <button type="button" role="tab" class="dtab active" data-tab="colors" aria-selected="true">Colors</button>
+            <button type="button" role="tab" class="dtab" data-tab="shapes" aria-selected="false">Shapes</button>
+            <button type="button" role="tab" class="dtab" data-tab="logo" aria-selected="false">Logo</button>
+            <button type="button" role="tab" class="dtab" data-tab="frame" aria-selected="false">Frame</button>
+            <button type="button" role="tab" class="dtab" data-tab="advanced" aria-selected="false">More</button>
           </div>
 
           <div class="dpanel" data-panel="colors">
             <div class="swatches" id="color-presets" aria-label="Color presets"></div>
             <div class="grid2">
               <div class="field color-field">
-                <label for="fg">Code color</label>
-                <div class="color-input"><input type="color" id="fg"><input type="text" id="fg-hex" maxlength="7" aria-label="Code color hex"></div>
+                <label for="fg">Code</label>
+                <div class="color-input"><input type="color" id="fg"><input type="text" id="fg-hex" maxlength="7" spellcheck="false" aria-label="Code color hex"></div>
               </div>
               <div class="field color-field">
                 <label for="bg">Background</label>
-                <div class="color-input"><input type="color" id="bg"><input type="text" id="bg-hex" maxlength="7" aria-label="Background hex"></div>
+                <div class="color-input"><input type="color" id="bg"><input type="text" id="bg-hex" maxlength="7" spellcheck="false" aria-label="Background hex"></div>
               </div>
             </div>
-            <label class="check"><input type="checkbox" id="transparent"> Transparent background (PNG/SVG)</label>
-            <label class="check"><input type="checkbox" id="grad-on"> Use a gradient</label>
-            <div class="sub hidden" id="grad-opts">
-              <div class="grid3">
-                <div class="field color-field">
-                  <label for="grad-c2">Second color</label>
-                  <div class="color-input"><input type="color" id="grad-c2"><input type="text" id="grad-c2-hex" maxlength="7" aria-label="Second color hex"></div>
-                </div>
-                <div class="field">
-                  <label for="grad-type">Type</label>
-                  <select id="grad-type"><option value="linear">Linear</option><option value="radial">Radial</option></select>
-                </div>
-                <div class="field">
-                  <label for="grad-angle">Angle <output id="grad-angle-out">45°</output></label>
-                  <input type="range" id="grad-angle" step="15">
+            <div class="group">
+              <label class="check"><span>Transparent background <small>PNG and SVG</small></span><input type="checkbox" id="transparent"></label>
+              <label class="check"><span>Gradient</span><input type="checkbox" id="grad-on"></label>
+              <div class="sub hidden" id="grad-opts">
+                <div class="grid3">
+                  <div class="field color-field">
+                    <label for="grad-c2">Second color</label>
+                    <div class="color-input"><input type="color" id="grad-c2"><input type="text" id="grad-c2-hex" maxlength="7" spellcheck="false" aria-label="Second color hex"></div>
+                  </div>
+                  <div class="field">
+                    <label for="grad-type">Type</label>
+                    <select id="grad-type"><option value="linear">Linear</option><option value="radial">Radial</option></select>
+                  </div>
+                  <div class="field">
+                    <label for="grad-angle">Angle <output id="grad-angle-out">45°</output></label>
+                    <input type="range" id="grad-angle" step="15">
+                  </div>
                 </div>
               </div>
-            </div>
-            <label class="check"><input type="checkbox" id="eye-custom"> Different color for the corner squares</label>
-            <div class="sub hidden" id="eye-opts">
-              <div class="grid2">
-                <div class="field color-field">
-                  <label for="eye-frame-c">Outer square</label>
-                  <div class="color-input"><input type="color" id="eye-frame-c"><input type="text" id="eye-frame-c-hex" maxlength="7" aria-label="Outer square hex"></div>
-                </div>
-                <div class="field color-field">
-                  <label for="eye-ball-c">Inner square</label>
-                  <div class="color-input"><input type="color" id="eye-ball-c"><input type="text" id="eye-ball-c-hex" maxlength="7" aria-label="Inner square hex"></div>
+              <label class="check"><span>Different color for the corners</span><input type="checkbox" id="eye-custom"></label>
+              <div class="sub hidden" id="eye-opts">
+                <div class="grid2">
+                  <div class="field color-field">
+                    <label for="eye-frame-c">Outer square</label>
+                    <div class="color-input"><input type="color" id="eye-frame-c"><input type="text" id="eye-frame-c-hex" maxlength="7" spellcheck="false" aria-label="Outer square hex"></div>
+                  </div>
+                  <div class="field color-field">
+                    <label for="eye-ball-c">Inner square</label>
+                    <div class="color-input"><input type="color" id="eye-ball-c"><input type="text" id="eye-ball-c-hex" maxlength="7" spellcheck="false" aria-label="Inner square hex"></div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
           <div class="dpanel hidden" data-panel="shapes">
-            <h3>Dot style</h3>
+            <h3>Dots</h3>
             <div class="opt-grid" id="dot-styles"></div>
             <h3>Corner frame</h3>
             <div class="opt-grid" id="eye-frames"></div>
@@ -149,39 +166,51 @@
           <div class="dpanel hidden" data-panel="logo">
             <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload a logo">
               <input type="file" id="logo-file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" hidden>
-              <strong>Drop your logo here</strong> or <u>browse</u>
-              <small>PNG, JPG, SVG or WebP. It stays on your device.</small>
+              <span class="dz-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+              <strong>Add your logo</strong>
+              <small>Drop an image here or click to choose. PNG, JPG, SVG or WebP. It never leaves your device.</small>
+            </div>
+            <div class="logo-current hidden" id="logo-current">
+              <div class="logo-thumb"><img id="logo-thumb" alt="Current logo"></div>
+              <div class="logo-cur-text"><strong id="logo-cur-name">Your logo</strong><small id="logo-cur-note"></small></div>
+              <button type="button" class="btn quiet small" id="logo-replace">Replace</button>
+              <button type="button" class="btn quiet small danger" id="logo-remove">Remove</button>
+            </div>
+            <div id="logo-opts" class="hidden">
+              <div class="field">
+                <label for="logo-size">Size <output id="logo-size-out">22%</output></label>
+                <input type="range" id="logo-size" step="1">
+              </div>
+              <div class="field">
+                <span class="lbl" id="logo-clear-label">Dots behind the logo</span>
+                <div class="seg full" id="logo-clear" role="radiogroup" aria-labelledby="logo-clear-label"></div>
+              </div>
+              <div class="group">
+                <label class="check hidden" id="logo-removebg-row"><span>Remove logo background <small id="logo-removebg-note">Makes a solid background around your logo transparent</small></span><input type="checkbox" id="logo-removebg"></label>
+                <label class="check"><span>White backing <small>A rounded white plate behind the logo</small></span><input type="checkbox" id="logo-backdrop"></label>
+              </div>
+              <p class="hint">With a logo, error correction is set to High so phones can still read the code.</p>
             </div>
             <h3>Or use an icon</h3>
             <div class="opt-grid icons" id="logo-icons"></div>
-            <div id="logo-opts" class="hidden">
-              <div class="field">
-                <label for="logo-size">Logo size <output id="logo-size-out">22%</output></label>
-                <input type="range" id="logo-size" step="1">
-              </div>
-              <label class="check"><input type="checkbox" id="logo-clear"> Hide dots behind the logo</label>
-              <label class="check"><input type="checkbox" id="logo-backdrop"> White box behind the logo</label>
-              <button type="button" class="btn ghost small" id="logo-remove">Remove logo</button>
-              <p class="hint">With a logo, error correction is set to High so phones can still read the code.</p>
-            </div>
           </div>
 
           <div class="dpanel hidden" data-panel="frame">
             <div class="opt-grid frames" id="frame-styles"></div>
             <div id="frame-opts">
               <div class="field">
-                <label for="frame-text">Frame text</label>
+                <label for="frame-text">Label</label>
                 <input type="text" id="frame-text" placeholder="SCAN ME">
               </div>
               <div class="chips" id="frame-text-chips"></div>
               <div class="grid2">
                 <div class="field color-field">
                   <label for="frame-color">Frame color</label>
-                  <div class="color-input"><input type="color" id="frame-color"><input type="text" id="frame-color-hex" maxlength="7" aria-label="Frame color hex"></div>
+                  <div class="color-input"><input type="color" id="frame-color"><input type="text" id="frame-color-hex" maxlength="7" spellcheck="false" aria-label="Frame color hex"></div>
                 </div>
                 <div class="field color-field">
                   <label for="frame-text-color">Text color</label>
-                  <div class="color-input"><input type="color" id="frame-text-color"><input type="text" id="frame-text-color-hex" maxlength="7" aria-label="Text color hex"></div>
+                  <div class="color-input"><input type="color" id="frame-text-color"><input type="text" id="frame-text-color-hex" maxlength="7" spellcheck="false" aria-label="Text color hex"></div>
                 </div>
               </div>
             </div>
@@ -199,94 +228,114 @@
               <p class="hint">Higher levels keep the code readable if it gets scratched or partly covered, but add more dots.</p>
             </div>
             <div class="field">
-              <label for="margin">Quiet zone (white border) <output id="margin-out">4</output></label>
+              <label for="margin">Quiet zone <output id="margin-out">4</output></label>
               <input type="range" id="margin" step="1">
-              <p class="hint">Scanners need some empty space around the code. 4 is the standard.</p>
+              <p class="hint">The empty border scanners need around the code. 4 is the standard.</p>
             </div>
-            <button type="button" class="btn ghost small" id="reset-design">Reset design</button>
           </div>
         </section>
       </div>
 
       <!-- ============ PREVIEW ============ -->
-      <aside class="preview-col">
+      <aside class="preview-col" aria-label="Your QR code">
         <div class="card preview-card">
           <div class="preview-stage" id="preview-stage">
             <canvas id="preview" aria-label="QR code preview" role="img"></canvas>
-            <div class="empty-msg hidden" id="empty-msg">Fill in the form to see your QR code</div>
+            <div class="empty-msg hidden" id="empty-msg">Your code appears here as you type</div>
           </div>
           <div class="scan-status" id="scan-status" aria-live="polite"></div>
-          <div class="meta" id="meta"></div>
           <div class="warn hidden" id="warn"></div>
 
-          <p class="hint bulk-note hidden" id="bulk-note">This preview shows the first item in your list. Use <b>Generate ZIP</b> to download them all at the size below.</p>
+          <p class="hint bulk-note hidden" id="bulk-note">This preview shows the first item in your list. Use <b>Make ZIP</b> to download them all at the size below.</p>
 
-          <div class="size-box" id="size-box">
-            <div class="row between">
-              <span class="lbl" id="size-label">Download size</span>
-              <div class="seg" role="radiogroup" aria-labelledby="size-label">
+          <div class="download" id="download-box">
+            <div class="seg full formats" id="formats" role="radiogroup" aria-label="File format">
+              <button type="button" role="radio" data-format="png" aria-checked="true">PNG</button>
+              <button type="button" role="radio" data-format="svg" aria-checked="false">SVG</button>
+              <button type="button" role="radio" data-format="jpg" aria-checked="false">JPG</button>
+              <button type="button" role="radio" data-format="pdf" aria-checked="false">PDF</button>
+            </div>
+            <button class="btn primary big" id="download" type="button">Download PNG</button>
+            <div class="actions">
+              <button class="action" id="copy-img" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v11H9zM5 15V4h10"/></svg>Copy</button>
+              <button class="action" id="share-link" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>Link</button>
+              <button class="action" id="share-native" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button>
+            </div>
+          </div>
+
+          <details class="disclosure" id="size-box">
+            <summary><span class="lbl">Size</span><span class="sum-val" id="size-sum"></span></summary>
+            <div class="disclosure-body">
+              <div class="seg full" role="radiogroup" aria-label="Size in">
                 <button type="button" role="radio" data-size-mode="px">Pixels</button>
                 <button type="button" role="radio" data-size-mode="print">Print size</button>
               </div>
-            </div>
-            <div class="size-row" id="size-px">
-              <div class="size-input">
-                <input type="number" id="px-input" inputmode="numeric" aria-label="Width and height in pixels">
-                <span>px</span>
+              <div class="size-row" id="size-px">
+                <div class="size-input">
+                  <input type="number" id="px-input" inputmode="numeric" aria-label="Width and height in pixels">
+                  <span>px</span>
+                </div>
+                <div class="chips" id="px-chips"></div>
               </div>
-              <div class="chips" id="px-chips"></div>
-            </div>
-            <div class="size-row hidden" id="size-print">
-              <div class="size-input">
-                <input type="number" id="print-size" inputmode="decimal" step="0.1" aria-label="Printed width">
-                <select id="print-unit" aria-label="Unit"><option value="cm">cm</option><option value="in">inches</option></select>
-                <span>at</span>
-                <select id="print-dpi" aria-label="Print resolution"></select>
+              <div class="size-row hidden" id="size-print">
+                <div class="size-input">
+                  <input type="number" id="print-size" inputmode="decimal" step="0.1" aria-label="Printed width">
+                  <select id="print-unit" aria-label="Unit"><option value="cm">cm</option><option value="in">inches</option></select>
+                  <span>at</span>
+                  <select id="print-dpi" aria-label="Print resolution"></select>
+                </div>
+                <div class="chips" id="print-chips"></div>
               </div>
-              <div class="chips" id="print-chips"></div>
+              <p class="size-out" id="size-out"></p>
+              <div class="group">
+                <label class="check"><span>Transparent background</span><input type="checkbox" id="transparent-quick"></label>
+              </div>
+              <button type="button" class="link-btn" id="goto-advanced">Quiet zone and error correction</button>
             </div>
-            <p class="size-out" id="size-out"></p>
-            <div class="row between size-extras">
-              <label class="check"><input type="checkbox" id="transparent-quick"> Transparent background</label>
-              <button type="button" class="link-btn" id="goto-advanced">Margin &amp; error correction</button>
-            </div>
-          </div>
+          </details>
 
-          <div class="download" id="download-box">
-            <button class="btn primary big" id="dl-png" type="button">Download PNG</button>
-            <div class="row gap3">
-              <button class="btn" id="dl-svg" type="button">SVG</button>
-              <button class="btn" id="dl-jpg" type="button">JPG</button>
-              <button class="btn" id="dl-pdf" type="button">PDF</button>
-            </div>
-            <div class="row gap3">
-              <button class="btn ghost" id="copy-img" type="button">Copy image</button>
-              <button class="btn ghost" id="share-link" type="button">Share link</button>
-              <button class="btn ghost" id="share-native" type="button">Share…</button>
-            </div>
-          </div>
+          <details class="disclosure" id="details-box">
+            <summary><span class="lbl">Details</span><span class="sum-val" id="meta-sum"></span></summary>
+            <div class="disclosure-body"><p class="meta" id="meta"></p></div>
+          </details>
         </div>
-
       </aside>
     </div>
 
-    <div class="card history-card">
-          <div class="row between">
-            <h2 class="h-small">Recent codes</h2>
-            <button class="link-btn" id="clear-history" type="button">Clear</button>
-          </div>
-          <p class="hint" id="history-empty">Codes you download or share are saved here, on this device only.</p>
-          <div class="history" id="history"></div>
-        </div>
-
-    <section class="faq">
-      <h2>Why this is different</h2>
-      <div class="faq-grid">
-        <div><h3>It never expires</h3><p>Many "free" generators make dynamic codes that point at their own server and stop working when a trial ends. Codes made here contain your link or details directly, so they work for as long as the content does.</p></div>
-        <div><h3>Private by design</h3><p>There's no account and no server. Your WiFi passwords, contacts and logos are processed in your browser and never uploaded.</p></div>
-        <div><h3>Checked before you download</h3><p>Every preview is test-scanned in your browser. If a color or style makes the code hard to read, you'll see a warning straight away.</p></div>
-        <div><h3>Free for anything</h3><p>Use your codes on menus, flyers, business cards, packaging or signs, commercially or personally. No watermark, no limits.</p></div>
+    <section class="card history-card" aria-labelledby="history-title">
+      <div class="card-head">
+        <h2 id="history-title" class="h-small">Recent</h2>
+        <button class="link-btn" id="clear-history" type="button">Clear</button>
       </div>
+      <p class="hint" id="history-empty">Codes you download or share show up here. They're kept on this device only.</p>
+      <div class="history" id="history"></div>
+    </section>
+
+    <section class="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Made to last. Built to respect you.</h2>
+      <div class="faq-grid">
+        <div><span class="faq-icon" style="--tint:#34c759" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"/></svg></span><h3>It never expires</h3><p>Many "free" generators make codes that point at their own server and stop working when a trial ends. Here, your link or details live inside the code itself.</p></div>
+        <div><span class="faq-icon" style="--tint:#007aff" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5z"/></svg></span><h3>Private by design</h3><p>No account and no server. WiFi passwords, contacts and logos are processed in your browser and never uploaded.</p></div>
+        <div><span class="faq-icon" style="--tint:#ff9500" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 12l3 3 5-6"/></svg></span><h3>Checked before you download</h3><p>Every preview is test-scanned in your browser. If a color or style makes it hard to read, you'll know straight away.</p></div>
+        <div><span class="faq-icon" style="--tint:#af52de" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.5 9h17M3.5 15h17M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><h3>Free for anything, anywhere</h3><p>Menus, flyers, business cards, packaging or signs, for work or for fun, in any country. No watermark, no limits.</p></div>
+      </div>
+    </section>
+    <section class="card install-card" id="install" aria-labelledby="install-title">
+      <div class="install-head">
+        <img src="assets/favicon.svg" alt="" width="56" height="56">
+        <div>
+          <p class="eyebrow">Optional</p>
+          <h2 id="install-title">Install it, if you like.</h2>
+        </div>
+      </div>
+      <p class="install-lead" id="install-lead">You don't need to. FreeQR works fully in your browser, with nothing to download or sign up for. If you make codes often, install it as an app: you get an icon on your home screen or dock, it opens in its own window, and it works with no internet connection. It's free, and it removes like any other app.</p>
+      <p class="install-lead hidden" id="install-done">You're using the installed app. It works with no internet connection.</p>
+      <button type="button" class="btn primary hidden" id="install-now">Install FreeQR</button>
+      <ul class="install-steps" id="install-steps">
+        <li data-platform="chromium"><strong>Chrome, Edge or Android</strong><span>Click <b>Install app</b> at the top of this page, or use the install icon in the address bar or the browser menu.</span></li>
+        <li data-platform="ios"><strong>iPhone or iPad</strong><span>In Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>.</span></li>
+        <li data-platform="mac-safari"><strong>Safari on Mac</strong><span>In the menu bar, choose <b>File &gt; Add to Dock</b>.</span></li>
+      </ul>
     </section>
   </main>
 
@@ -294,7 +343,11 @@
     <div class="wrap">FreeQR is free, open source and runs entirely in your browser. QR Code is a registered trademark of DENSO WAVE INCORPORATED.</div>
   </footer>
 
-  <button type="button" class="mini-preview hidden" id="mini-preview" aria-label="Scroll to the QR code preview"><canvas id="mini-canvas" width="160" height="160"></canvas></button>
+  <div class="dock hidden" id="dock">
+    <button type="button" class="dock-thumb" id="mini-preview" aria-label="Scroll to the QR code preview"><canvas id="mini-canvas" width="160" height="160"></canvas></button>
+    <div class="dock-text"><strong id="dock-title">Your QR code</strong><span id="dock-status"></span></div>
+    <button type="button" class="btn primary" id="dock-download">Download</button>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -305,6 +358,7 @@
   <script src="js/render.js"></script>
   <script src="js/export.js"></script>
   <script src="js/output.js"></script>
+  <script src="js/logo.js"></script>
   <script src="js/app.js"></script>
   <script src="js/pwa.js"></script>
 </body>

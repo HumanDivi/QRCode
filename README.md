@@ -10,21 +10,23 @@ Many "free" QR generators create *dynamic* codes that point at their own redirec
 
 ## Features
 
-- **15 content types:** website, text, WiFi, contact card (vCard), email, SMS, phone call, WhatsApp, location, calendar event, crypto payment (BTC, ETH, LTC, BCH), app store link (App Store or Google Play), social profile (Instagram, TikTok, YouTube, LinkedIn, X and more), PayPal.Me payment and UPI payment (India)
+- **14 content types:** website, text, WiFi, contact card (vCard), email, SMS, phone call, WhatsApp, location (Google Maps, Apple Maps or the phone's own maps app), calendar event, crypto payment (BTC, ETH, LTC, BCH), app store link (App Store or Google Play), social profile (Instagram, TikTok, YouTube, LinkedIn, X, Bluesky, LINE, VK and more) and payment link (PayPal, Venmo, Cash App, Revolut, Wise, Monzo, or any payment page such as Stripe or Square)
+- **Works anywhere:** no country is assumed. Phone fields take any country code, currencies are listed alphabetically, and print sizes start in inches only where inches are used (US, Liberia, Myanmar), going by the browser's language setting
 - **Design:** 8 one-click styles, color presets, any code/background color, linear or radial gradients, transparent background, separate corner colors
 - **Shapes:** 7 dot styles (square, rounded, dots, classy, tiny, lines, diamond) and 5 corner frame and 4 corner center styles
-- **Logo:** upload your own (PNG, JPG, SVG, WebP) or pick a built-in icon; size slider, hide dots behind it, optional white box. Error correction goes to High automatically.
+- **Logo:** upload your own (PNG, JPG, SVG, WebP) or pick a built-in icon; size slider. Dots behind the logo can stay, be cleared in a box, or be cleared around the logo's own outline so a round or transparent logo floats on the code. A plain white background around an uploaded logo (a JPG, say) is removed automatically, and any other solid background can be removed with one switch. Optional white backing. Error correction goes to High automatically.
 - **Frames:** label below, label above, outline, or button, with your own text ("SCAN ME", "MENU", "FREE WIFI"…) and colors
 - **Downloads:** PNG, SVG (vector), JPG, PDF; copy image to clipboard; native share on phones
 - **Exact sizes:** type any size from 64 to 6000 px, or choose a print size in cm or inches at 72 to 600 DPI. The DPI is saved inside PNG, JPG and PDF files, print-mode SVGs carry their physical size, and you're warned if a print would be too small to scan.
 - **Built-in test scan:** every preview is decoded in the browser, with warnings for low contrast, inverted colors and a too-small quiet zone
 - **Share links:** copy a link that reopens the same code and design for someone else
+- **Design:** light and dark mode follow your system; on phones a small bar keeps your code and the download button in reach while you design
 - **Recent codes:** the last 16 codes you downloaded or shared are kept on your device
 - **Bulk mode:** paste a list or load a CSV and download a ZIP of test-scanned codes (optional `name, content` per line for file names)
 
 ## Install it as an app
 
-FreeQR is an installable web app (PWA). Once installed it opens in its own window and works with no internet connection.
+FreeQR works fully in the browser; installing is optional. It is an installable web app (PWA): once installed it opens in its own window and works with no internet connection. The page says so under the headline and in an "Install it, if you like" section near the bottom, which highlights the steps for the browser you're using and offers the browser's own install prompt where there is one.
 
 - **Chrome or Edge (Windows, Mac, Linux, Android, ChromeOS):** click **Install app** in the page header, or the install icon in the address bar.
 - **Safari on iPhone or iPad:** tap **Share**, then **Add to Home Screen**.
@@ -61,6 +63,7 @@ npm test
 | `js/render.js` | Styled rendering: one geometry model drawn as SVG and on canvas |
 | `js/export.js` | Dependency-free ZIP and PDF writers, and DPI metadata for PNG and JPG |
 | `js/output.js` | Download size: exact pixels, or print size in cm/inches at a DPI |
+| `js/logo.js` | The Logo image module: finds a logo's background, removes a solid one, and traces the logo's outline for clearing dots. Works on plain pixel data, no DOM. |
 | `js/app.js` | UI state, live preview, test scan, downloads, share links, history, bulk |
 | `js/pwa.js`, `sw.js`, `manifest.webmanifest` | Install button, offline cache and app manifest |
 | `tests/` | Node tests (`npm test`) |

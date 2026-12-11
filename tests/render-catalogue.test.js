@@ -58,3 +58,22 @@ test('SVG can carry a printed size, with the height following the frame', () => 
   assert.ok(Math.abs(h - 5 * L.H / L.T) < 0.01, String(h));
   assert.match(R.toSVG(model, D.renderOptions(D.defaults(), null), 500, { width: 5, unit: 'px"><x' }), /width="500"/);
 });
+
+test('dots behind a logo: kept, cleared in a box, or cleared around the logo outline', () => {
+  const model = R.buildMatrix('https://example.com/a-longer-link-for-more-dots', 'H');
+  const src = 'data:image/png;base64,AA';
+  // a round logo: visible pixels inside a circle
+  const w = 32, on = [];
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) on.push(Math.hypot(x + 0.5 - w / 2, y + 0.5 - w / 2) < w / 2 ? 1 : 0);
+  const round = { src, aspect: 1, mask: { w, h: w, on } };
+  const full = { src, aspect: 1, mask: { w, h: w, on: on.map(() => 1) } };
+  const dots = (clear, img) => {
+    const d = D.update(D.withLogo(D.defaults(), { icon: 'wifi' }), { logo: { clear, size: 0.3 } });
+    return (R.toSVG(model, D.renderOptions(d, img), 400).match(/<path d="([^"]*)" fill="#111827"\/>/)[1].match(/M/g) || []).length;
+  };
+  const none = dots('none', round), box = dots('box', round), shape = dots('shape', round);
+  assert.ok(box < shape && shape < none, `${box} < ${shape} < ${none}`);
+  assert.equal(dots('shape', full), box, 'a fully opaque logo clears the same box');
+  assert.equal(dots('shape', { src, aspect: 1 }), box, 'no outline falls back to a box');
+  assert.equal(dots('shape', { src, aspect: 1, mask: { w: 2, h: 2, on: [1] } }), box, 'a broken outline is ignored');
+});

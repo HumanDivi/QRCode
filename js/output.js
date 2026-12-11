@@ -33,19 +33,29 @@
   function clamp(v, lim) { return Math.min(lim.max, Math.max(lim.min, v)); }
   function round(v, places) { var k = Math.pow(10, places); return Math.round(v * k) / k; }
 
-  function defaults() {
-    return { mode: 'px', px: LIMITS.px.dflt, unit: 'cm', size: LIMITS.size.cm.dflt, dpi: LIMITS.dpi.dflt };
+  // Print sizes start in inches where people measure in inches (the US, Liberia, Myanmar),
+  // read from the browser's language tag such as "en-US"; everywhere else in cm.
+  var INCH_REGIONS = ['US', 'LR', 'MM'];
+  function unitFor(locale) {
+    var m = String(locale || '').match(/^[a-z]{2,3}(?:-[a-z]{4})?-([a-z]{2})\b/i);
+    return m && INCH_REGIONS.indexOf(m[1].toUpperCase()) >= 0 ? 'in' : 'cm';
+  }
+
+  // locale (optional): the browser's language tag, which picks the starting print unit
+  function defaults(locale) {
+    var unit = unitFor(locale);
+    return { mode: 'px', px: LIMITS.px.dflt, unit: unit, size: LIMITS.size[unit].dflt, dpi: LIMITS.dpi.dflt };
   }
 
   // Anything (autosave, an old saved number of pixels, junk) -> a valid output size.
-  function sanitize(raw) {
-    var o = defaults();
+  function sanitize(raw, locale) {
+    var o = defaults(locale);
     if (typeof raw === 'number' || (typeof raw === 'string' && raw.trim() !== '')) raw = { px: raw };
     if (!raw || typeof raw !== 'object') return o;
     o.mode = raw.mode === 'print' ? 'print' : 'px';
     var px = Math.round(+raw.px);
     if (isFinite(px) && px > 0) o.px = clamp(px, LIMITS.px);
-    o.unit = raw.unit === 'in' ? 'in' : 'cm';
+    o.unit = raw.unit === 'in' || raw.unit === 'cm' ? raw.unit : o.unit;
     var size = +raw.size;
     o.size = isFinite(size) && size > 0 ? round(clamp(size, LIMITS.size[o.unit]), 2) : LIMITS.size[o.unit].dflt;
     o.dpi = LIMITS.dpi.options.indexOf(+raw.dpi) >= 0 ? +raw.dpi : LIMITS.dpi.dflt;
