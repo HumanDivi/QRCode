@@ -321,7 +321,7 @@
     if (minC < 3) msgs.push('Low contrast (' + minC.toFixed(1) + ':1). Use a darker code color or lighter background so every phone can read it.');
     if (R.luminance(d.fg) > R.luminance(bg)) msgs.push('Light code on a dark background is "inverted". Many phones read it, but some scanners can\'t.');
     if (d.transparent) msgs.push('Transparent background: place it on a light surface so the code stays readable.');
-    if (d.margin < 2) msgs.push('A very small quiet zone can make the code hard to scan if it touches other graphics.');
+    if (d.margin < 2) msgs.push('A margin under 2 dots can make the code hard to scan if it touches other graphics.');
     var across = lastModel.n + 2 * d.margin, o = state.output;
     if (O.tooSmallToPrint(o, across)) msgs.push('Printed at ' + o.size + ' ' + o.unit + ' this code\'s dots are very small. Print it at least ' + O.minPrintWidth(o, across) + ' ' + o.unit + ' wide so phones can read it.');
     // below about 2.5 pixels a dot, an image is too coarse for some scanners to read reliably
@@ -1041,11 +1041,11 @@
     saveTimer = setTimeout(function () {
       var fields = savedFields();
       try {
-        localStorage.setItem(LS_STATE, JSON.stringify({ type: state.type, fields: fields, design: state.design, output: state.output, format: state.format }));
+        localStorage.setItem(LS_STATE, JSON.stringify({ v: D.SAVE_VERSION, type: state.type, fields: fields, design: state.design, output: state.output, format: state.format }));
       } catch (e) {
         try {
           var d = D.portable(state.design);
-          localStorage.setItem(LS_STATE, JSON.stringify({ type: state.type, fields: fields, design: d, output: state.output, format: state.format }));
+          localStorage.setItem(LS_STATE, JSON.stringify({ v: D.SAVE_VERSION, type: state.type, fields: fields, design: d, output: state.output, format: state.format }));
         } catch (e2) { /* storage full or blocked */ }
       }
     }, 300);
@@ -1058,7 +1058,7 @@
       var saved = P.upgradeSaved(s.fields); // fields saved by older versions
       P.TYPES.forEach(function (t) { if (saved[t.id]) state.fields[t.id] = P.withoutSecrets(t.id, saved[t.id]); });
       if (s.type) state.type = P.byId(P.upgrade(s.type).type).id;
-      if (s.design) state.design = D.sanitize(s.design);
+      if (s.design) state.design = D.upgradeSaved(s.design, s.v);
       state.output = O.sanitize(s.output != null ? s.output : s.exportSize, LOCALE); // exportSize: saved by older versions
       if (s.format) state.format = s.format;
     } catch (e) { /* ignore */ }
