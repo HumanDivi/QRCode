@@ -8,7 +8,7 @@
 'use strict';
 
 var PREFIX = 'freeqr-';
-var VERSION = PREFIX + 'v7';
+var VERSION = PREFIX + 'v8';
 var FILES = [
   './',
   'index.html',

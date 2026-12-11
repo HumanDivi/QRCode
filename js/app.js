@@ -689,6 +689,7 @@
     $('logo-removebg').checked = d.logo.removeBg;
     $('logo-backdrop').checked = d.logo.backdrop;
     Array.prototype.forEach.call($('logo-clear').children, function (b) { b.setAttribute('aria-checked', b.dataset.value === d.logo.clear); });
+    $('logo-clear-hint').textContent = D.CATALOGUE.logoClear.filter(function (o) { return o[0] === d.logo.clear; })[0][2];
   }
 
   function bindDesign() {
@@ -703,11 +704,11 @@
     bindCheck('grad-on', 'gradient.on');
     bindCheck('eye-custom', 'eyeColor.custom');
     bindCheck('logo-backdrop', 'logo.backdrop');
-    $('logo-removebg').onchange = function () { setKey('logo.removeBg', this.checked); designChanged(); };
+    $('logo-removebg').onchange = function () { state.design = D.withLogoBackgroundRemoved(state.design, this.checked); designChanged(); };
     var lc = $('logo-clear');
     D.CATALOGUE.logoClear.forEach(function (o) {
       var b = document.createElement('button');
-      b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.value = o[0]; b.textContent = o[1];
+      b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.value = o[0]; b.textContent = o[1]; b.title = o[2];
       b.onclick = function () { setKey('logo.clear', o[0]); syncDesignUI(); schedule(); };
       lc.appendChild(b);
     });
@@ -801,7 +802,7 @@
       if (mine !== uploads) return;
       var px = pixelsOf(img, 600), info = px ? analysed(src, px.data) : { background: 'none' };
       var auto = info.background === 'solid' && info.light;
-      state.design = D.withLogo(state.design, { src: src, removeBg: auto });
+      state.design = D.withLogo(state.design, { src: src, removeBg: auto, seeThrough: info.background === 'transparent' });
       designChanged(function () { toast(auto ? 'Logo added. Its white background was removed.' : 'Logo added'); });
     }, function () { if (mine === uploads) toast('That image could not be loaded'); });
   }

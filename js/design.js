@@ -32,8 +32,13 @@
     frames: [['none', 'No frame'], ['bottom', 'Label below'], ['top', 'Label above'], ['outline', 'Outline'], ['pill', 'Button']],
     logoIcons: ['link', 'wifi', 'pin', 'mail', 'phone', 'chat', 'calendar', 'user', 'heart', 'star', 'play', 'camera'],
     ecLevels: ['L', 'M', 'Q', 'H'],
-    // what happens to the dots behind a logo: kept, cleared in a box, or cleared around the logo's own outline
-    logoClear: [['none', 'Keep dots'], ['box', 'Clear a box'], ['shape', 'Follow the logo']]
+    // what happens to the dots behind a logo: kept, cleared around the logo's own outline, or cleared
+    // in a white box. Each has a label and a one-line description of how it looks.
+    logoClear: [
+      ['none', 'Show dots', 'Your logo sits right on the dots. Only bold logos stay easy to read.'],
+      ['shape', 'Hug logo', 'Dots stop just short of your logo, so they show through its see-through parts.'],
+      ['box', 'White box', 'Your logo sits in a clear white box.']
+    ]
   };
 
   var PRESETS = [
@@ -113,8 +118,8 @@
     d.eyeFrame = oneOf(raw.eyeFrame, idsOf(CATALOGUE.eyeFrames), 'square');
     d.eyeBall = oneOf(raw.eyeBall, idsOf(CATALOGUE.eyeBalls), 'square');
     d.logo.size = num(l.size, LIMITS.logoSize);
-    // older designs saved clear as true / false
-    d.logo.clear = l.clear === true ? 'box' : l.clear === false ? 'none' : oneOf(l.clear, idsOf(CATALOGUE.logoClear), d.logo.clear);
+    // older designs saved clear as true / false. true was the old default, so it becomes today's default.
+    d.logo.clear = l.clear === true ? 'shape' : l.clear === false ? 'none' : oneOf(l.clear, idsOf(CATALOGUE.logoClear), d.logo.clear);
     d.logo.removeBg = bool(l.removeBg, false);
     d.logo.backdrop = bool(l.backdrop, false);
     if (l.kind === 'icon' && CATALOGUE.logoIcons.indexOf(l.icon) >= 0) { d.logo.kind = 'icon'; d.logo.icon = l.icon; }
@@ -176,12 +181,27 @@
   // logo: { icon: 'wifi' } | { src: 'data:image/...', removeBg: true } | null to remove. Size and
   // the other options are kept. removeBg (uploads only) says whether to make the image's solid
   // background transparent; whoever loads the image decides that from its pixels.
+  // logo is { icon } or { src, removeBg, seeThrough } or null. seeThrough says the picture has a
+  // transparent background (its own, or removed): a white box would hide that, so it hugs the logo instead.
   function withLogo(design, logo) {
     var d = sanitize(design);
     d.logo.kind = null; d.logo.icon = null; d.logo.src = null; d.logo.removeBg = false;
     if (logo && logo.icon) { d.logo.kind = 'icon'; d.logo.icon = logo.icon; }
-    else if (logo && logo.src) { d.logo.kind = 'upload'; d.logo.src = logo.src; d.logo.removeBg = logo.removeBg === true; }
+    else if (logo && logo.src) {
+      d.logo.kind = 'upload'; d.logo.src = logo.src; d.logo.removeBg = logo.removeBg === true;
+      if (logo.seeThrough === true || d.logo.removeBg) d = hugLogo(d);
+    }
     return sanitize(d);
+  }
+  // Turn removing the uploaded logo's background on or off. Turning it on also stops a white box
+  // from hiding the background that was just removed.
+  function withLogoBackgroundRemoved(design, on) {
+    var d = update(design, { logo: { removeBg: on === true } });
+    return d.logo.removeBg ? hugLogo(d) : d;
+  }
+  function hugLogo(d) {
+    if (d.logo.clear === 'box') d.logo.clear = 'shape';
+    return d;
   }
 
   /* ---------- derived values ---------- */
@@ -233,6 +253,7 @@
     withPreset: withPreset,
     withFrameText: withFrameText,
     withLogo: withLogo,
+    withLogoBackgroundRemoved: withLogoBackgroundRemoved,
     hasLogo: hasLogo,
     effectiveEc: effectiveEc,
     iconColor: iconColor,

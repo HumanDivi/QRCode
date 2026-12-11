@@ -36,7 +36,7 @@ The words this codebase uses for its concepts. Use them in code, comments, commi
 
 **Logo background**: what surrounds an uploaded logo: transparent, solid (one color all along its edges) or neither. The Logo image module (`js/logo.js`) finds it. A solid background can be removed: every pixel connected to the edges that is close to that color becomes transparent, and the outline is softened. A light solid background is removed as soon as the logo is added; a dark or colored one is kept until the person turns the switch on, since it may be part of the logo.
 
-**Logo outline**: a small grid of where a logo has visible pixels. When dots behind the logo are cleared to "Follow the logo", only modules within a little padding of the outline are cleared, so dots wrap around a round or transparent logo. Without an outline it falls back to clearing a box.
+**Logo outline**: a small grid of where a logo has visible pixels. When the dots behind the logo "Hug logo", only modules within 0.3 of a module of the outline are cleared, so dots wrap around a round or transparent logo and show between the lines of a wordmark. Without an outline it falls back to clearing a box. A logo with a see-through background (its own, or removed) is never left in a white box when it is added or its background is removed: those switch "White box" to "Hug logo".
 
 **Payment app**: one of the apps the Payment content type can link to (PayPal, Venmo, Cash App, Revolut, Wise, Monzo) or "Other payment link". A static code can only hold a link, so it opens the payment page and the payer confirms there. Only links to the chosen app's own domains are accepted.
 
