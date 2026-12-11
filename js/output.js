@@ -19,9 +19,9 @@
   var LIMITS = {
     px: { min: 64, max: 6000, dflt: 1024 },
     size: { cm: { min: 0.5, max: 100, dflt: 5 }, in: { min: 0.2, max: 40, dflt: 2 } },
-    dpi: [72, 150, 300, 600],
-    dpiDflt: 300
+    dpi: { options: [72, 150, 300, 600], dflt: 300 }
   };
+  var PDF_INCHES_PX_MODE = 4; // a pixel-size PDF gets a 4 inch page, as before print sizes existed
   var PRESETS = {
     px: [512, 1024, 2048, 4096],
     cm: [2, 3, 5, 10, 20],
@@ -34,7 +34,7 @@
   function round(v, places) { var k = Math.pow(10, places); return Math.round(v * k) / k; }
 
   function defaults() {
-    return { mode: 'px', px: LIMITS.px.dflt, unit: 'cm', size: LIMITS.size.cm.dflt, dpi: LIMITS.dpiDflt };
+    return { mode: 'px', px: LIMITS.px.dflt, unit: 'cm', size: LIMITS.size.cm.dflt, dpi: LIMITS.dpi.dflt };
   }
 
   // Anything (autosave, an old saved number of pixels, junk) -> a valid output size.
@@ -48,7 +48,7 @@
     o.unit = raw.unit === 'in' ? 'in' : 'cm';
     var size = +raw.size;
     o.size = isFinite(size) && size > 0 ? round(clamp(size, LIMITS.size[o.unit]), 2) : LIMITS.size[o.unit].dflt;
-    o.dpi = LIMITS.dpi.indexOf(+raw.dpi) >= 0 ? +raw.dpi : LIMITS.dpiDflt;
+    o.dpi = LIMITS.dpi.options.indexOf(+raw.dpi) >= 0 ? +raw.dpi : LIMITS.dpi.dflt;
     return o;
   }
 
@@ -72,14 +72,32 @@
   // The image width in pixels.
   function pixels(o) { return clamp(wantedPixels(o), LIMITS.px); }
 
-  // True when a print size at this DPI needs more (or fewer) pixels than we can make.
-  function clamped(o) { return wantedPixels(o) !== pixels(o); }
+  // 'max' when a print size at this DPI needs more pixels than we can make, 'min' when it
+  // needs fewer than the smallest image, otherwise null.
+  function limitHit(o) {
+    var want = wantedPixels(o), got = pixels(o);
+    return want > got ? 'max' : want < got ? 'min' : null;
+  }
+  function clamped(o) { return limitHit(o) !== null; }
 
-  // Printed width in inches: exact in print mode; in px mode, the width at the chosen DPI.
+  // Printed width in inches, in print mode only (null in px mode, which has no physical size).
   function inches(o) {
     o = sanitize(o);
-    if (o.mode === 'px') return o.px / o.dpi;
+    if (o.mode === 'px') return null;
     return o.unit === 'in' ? o.size : o.size / CM_PER_IN;
+  }
+
+  // The DPI to record inside a PNG/JPG so it prints at exactly the chosen size, even when the
+  // pixel count was capped or raised. null in px mode: no print size was chosen.
+  function fileDpi(o) {
+    o = sanitize(o);
+    return o.mode === 'print' ? pixels(o) / inches(o) : null;
+  }
+
+  // The PDF page width in inches.
+  function pdfInches(o) {
+    o = sanitize(o);
+    return o.mode === 'print' ? inches(o) : PDF_INCHES_PX_MODE;
   }
 
   function fmt(v) { return String(round(v, v < 10 ? 2 : 1)); }
@@ -92,7 +110,7 @@
     var s = w + ' × ' + h + ' px';
     if (o.mode === 'print') {
       var pw = o.unit === 'in' ? inches(o) : inches(o) * CM_PER_IN;
-      s += ' · ' + fmt(pw) + ' × ' + fmt(pw * r) + ' ' + o.unit + ' at ' + o.dpi + ' DPI';
+      s += ' · ' + fmt(pw) + ' × ' + fmt(pw * r) + ' ' + o.unit + ' at ' + Math.round(fileDpi(o)) + ' DPI';
     }
     return s;
   }
@@ -109,13 +127,12 @@
     return o.size + 1e-9 < minPrintWidth(o, modulesAcross);
   }
 
-  // Physical width/height attributes for an SVG in print mode, so design apps import it at size.
-  function svgSize(o, heightRatio) {
+  // The physical width of an SVG in print mode, so design apps import it at size: { width, unit }.
+  // QRRender.toSVG works out the height from the frame. null in px mode.
+  function svgWidth(o) {
     o = sanitize(o);
     if (o.mode !== 'print') return null;
-    var r = heightRatio > 0 ? heightRatio : 1;
-    var w = o.unit === 'in' ? inches(o) : inches(o) * CM_PER_IN;
-    return { width: round(w, 3) + o.unit, height: round(w * r, 3) + o.unit };
+    return { width: round(o.unit === 'in' ? inches(o) : inches(o) * CM_PER_IN, 3), unit: o.unit };
   }
 
   return {
@@ -125,11 +142,14 @@
     sanitize: sanitize,
     update: update,
     pixels: pixels,
+    limitHit: limitHit,
     clamped: clamped,
     inches: inches,
+    fileDpi: fileDpi,
+    pdfInches: pdfInches,
     describe: describe,
     minPrintWidth: minPrintWidth,
     tooSmallToPrint: tooSmallToPrint,
-    svgSize: svgSize
+    svgWidth: svgWidth
   };
 });

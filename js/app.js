@@ -246,7 +246,8 @@
     if (d.margin < 2) msgs.push('A very small quiet zone can make the code hard to scan if it touches other graphics.');
     var across = lastModel.n + 2 * d.margin, o = state.output;
     if (O.tooSmallToPrint(o, across)) msgs.push('Printed at ' + o.size + ' ' + o.unit + ' this code\'s dots are very small. Print it at least ' + O.minPrintWidth(o, across) + ' ' + o.unit + ' wide so phones can read it.');
-    if (O.clamped(o)) msgs.push('That print size at ' + o.dpi + ' DPI needs more than ' + O.LIMITS.px.max + ' pixels, so the image is capped at ' + O.LIMITS.px.max + ' px. Use SVG or PDF, or a lower DPI, for full sharpness.');
+    if (O.limitHit(o) === 'max') msgs.push('That print size at ' + o.dpi + ' DPI needs more than ' + O.LIMITS.px.max + ' pixels, so PNG and JPG are capped at ' + O.LIMITS.px.max + ' px. They still print at ' + o.size + ' ' + o.unit + ', just less sharp. Use SVG or PDF, or a lower DPI, for full sharpness.');
+    if (O.limitHit(o) === 'min') msgs.push('That print size at ' + o.dpi + ' DPI needs fewer than ' + O.LIMITS.px.min + ' pixels, so PNG and JPG are made at ' + O.LIMITS.px.min + ' px. They still print at ' + o.size + ' ' + o.unit + '.');
     if (msgs.length) {
       $('warn').innerHTML = msgs.map(function (s) { return '<div>⚠ ' + escHtml(s) + '</div>'; }).join('');
       $('warn').classList.remove('hidden');
@@ -599,7 +600,7 @@
     $('frame-text').oninput = function () { setKey('frame.text', this.value); schedule(); };
     $('ec').onchange = function () { setKey('ec', this.value); schedule(); };
     $('margin').oninput = function () { setKey('margin', +this.value); $('margin-out').textContent = this.value; schedule(); };
-    $('transparent-quick').onchange = function () { $('transparent').checked = this.checked; $('transparent').dispatchEvent(new Event('change')); };
+    $('transparent-quick').onchange = function () { setKey('transparent', this.checked); syncDesignUI(); onColorChange(); };
     $('goto-advanced').onclick = function () {
       document.querySelector('.dtab[data-tab="advanced"]').click();
       $('design-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -689,12 +690,16 @@
       }, type, q);
     });
   }
-  // PNG/JPG with the print resolution recorded inside, so print apps size them correctly.
+  // In print mode, PNG/JPG record the resolution that makes them print at the chosen size.
+  // Pixel-size downloads record none.
+  function withDpi(bytes, type) {
+    var dpi = O.fileDpi(state.output);
+    if (!dpi) return bytes;
+    return type === 'image/png' ? X.withPngDpi(bytes, dpi) : X.withJpegDpi(bytes, dpi);
+  }
   function imageBlob(flatten, type) {
     return toBlob(exportCanvas(flatten), type, 0.95).then(function (b) { return b.arrayBuffer(); }).then(function (ab) {
-      var bytes = new Uint8Array(ab), dpi = state.output.dpi;
-      bytes = type === 'image/png' ? X.withPngDpi(bytes, dpi) : X.withJpegDpi(bytes, dpi);
-      return new Blob([bytes], { type: type });
+      return new Blob([withDpi(new Uint8Array(ab), type)], { type: type });
     });
   }
   function heightRatio() {
@@ -715,9 +720,7 @@
     $('dl-svg').onclick = function () {
       flush();
       if (!lastModel) return;
-      var svg = R.toSVG(lastModel, renderOpts(), O.pixels(state.output));
-      var phys = O.svgSize(state.output, heightRatio());
-      if (phys) svg = svg.replace(/^<svg([^>]*?) width="[^"]*" height="[^"]*"/, '<svg$1 width="' + phys.width + '" height="' + phys.height + '"');
+      var svg = R.toSVG(lastModel, renderOpts(), O.pixels(state.output), O.svgWidth(state.output));
       X.download(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + svg], { type: 'image/svg+xml' }), 'qr-' + slug() + '.svg');
       saved('SVG');
     };
@@ -726,7 +729,7 @@
       if (!lastModel) return;
       var c = exportCanvas(true);
       var bytes = X.dataUrlToBytes(c.toDataURL('image/jpeg', 0.95));
-      X.download(X.makePdf(bytes, c.width, c.height, O.inches(state.output)), 'qr-' + slug() + '.pdf');
+      X.download(X.makePdf(bytes, c.width, c.height, O.pdfInches(state.output)), 'qr-' + slug() + '.pdf');
       saved('PDF');
     };
     $('copy-img').onclick = function () {
@@ -795,14 +798,14 @@
     });
   }
   function bindOutput() {
-    $('print-dpi').innerHTML = O.LIMITS.dpi.map(function (d) { return '<option value="' + d + '">' + d + ' DPI</option>'; }).join('');
+    $('print-dpi').innerHTML = O.LIMITS.dpi.options.map(function (d) { return '<option value="' + d + '">' + d + ' DPI</option>'; }).join('');
     $('px-input').min = O.LIMITS.px.min; $('px-input').max = O.LIMITS.px.max;
     Array.prototype.forEach.call(document.querySelectorAll('[data-size-mode]'), function (b) {
       b.onclick = function () { setOutput({ mode: b.dataset.sizeMode }); };
     });
     // apply typed numbers as they change, but only re-format the box when the person leaves it
     $('px-input').oninput = function () { if (+this.value >= O.LIMITS.px.min) setOutput({ px: +this.value }); };
-    $('px-input').onchange = function () { setOutput({ px: +this.value || O.LIMITS.px.dflt }); this.value = state.output.px; };
+    $('px-input').onchange = function () { if (+this.value > 0) setOutput({ px: +this.value }); this.value = state.output.px; };
     $('print-size').oninput = function () { if (+this.value > 0) setOutput({ size: +this.value }); };
     $('print-size').onchange = function () { setOutput({ size: +this.value }); this.value = state.output.size; };
     $('print-unit').onchange = function () { setOutput({ unit: this.value }); $('print-size').value = state.output.size; };
@@ -1039,10 +1042,10 @@
           if (!verify(model, opts, it.payload)) failed.push(it.content + ' (test scan failed)');
           var fn = name(it, idx);
           if (fmt === 'svg') {
-            files.push({ name: fn, data: new TextEncoder().encode(R.toSVG(model, opts, size)) });
+            files.push({ name: fn, data: new TextEncoder().encode(R.toSVG(model, opts, size, O.svgWidth(state.output))) });
           } else {
             jobs.push(toBlob(R.toCanvas(model, opts, size, logoImg), 'image/png').then(function (b) { return b.arrayBuffer(); })
-              .then(function (ab) { files.push({ name: fn, data: X.withPngDpi(new Uint8Array(ab), state.output.dpi), idx: idx }); },
+              .then(function (ab) { files.push({ name: fn, data: withDpi(new Uint8Array(ab), 'image/png'), idx: idx }); },
                 function () { failed.push(it.content + ' (too large to render)'); }));
           }
         })(items[i], i);

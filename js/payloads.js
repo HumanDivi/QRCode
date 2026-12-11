@@ -117,6 +117,30 @@
     ['telegram', 'Telegram', 'https://t.me/{u}'],
     ['github', 'GitHub', 'https://github.com/{u}']
   ];
+  // Extra domains a network or store also uses for its links.
+  var ALSO = { facebook: ['fb.com', 'fb.me'], x: ['twitter.com'], youtube: ['youtu.be'], threads: ['threads.com'], telegram: ['telegram.me'] };
+  var STORE_HOSTS = ['apps.apple.com', 'itunes.apple.com', 'play.google.com'];
+  function bareHost(url) { return new URL(url).hostname.replace(/^www\./, ''); }
+  var SOCIAL_HOSTS = SOCIAL.reduce(function (all, n) { return all.concat(bareHost(n[2].replace('{u}', 'x')), ALSO[n[0]] || []); }, []);
+  // A pasted link, accepted only if it is an http(s) link to one of the given domains
+  // (or their subdomains). Anything else, such as a look-alike domain or javascript:, gives ''.
+  function linkTo(v, hosts) {
+    var u;
+    try { u = new URL(normalizeUrl(v)); } catch (e) { return ''; }
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+    var h = u.hostname.toLowerCase();
+    var ok = hosts.some(function (d) { return h === d || h.slice(-d.length - 1) === '.' + d; });
+    return ok ? u.href : '';
+  }
+  // Payment amounts: a plain decimal above zero and at most 10 million, or ''.
+  var MAX_AMOUNT = 10000000;
+  function amount(v) {
+    var a = decimal(v);
+    return a && +a > 0 && +a <= MAX_AMOUNT ? a : '';
+  }
+  // the bit of a pasted link after its domain, for file names
+  function afterHost(v) { return String(v || '').trim().replace(/^(https?:\/\/)?[^/]+\//i, ''); }
+
   var CURRENCIES = ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'INR', 'JPY', 'CHF', 'SGD', 'NZD', 'BRL', 'MXN'];
 
   var TYPES = [
@@ -323,7 +347,7 @@
       build: function (f) {
         var a = String(f.app || '').trim();
         if (!a) return '';
-        if (isLink(a)) return normalizeUrl(a);
+        if (isLink(a)) return linkTo(a, STORE_HOSTS);
         if (f.store === 'google') {
           return /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/i.test(a) ? 'https://play.google.com/store/apps/details?id=' + a : '';
         }
@@ -331,7 +355,7 @@
         return /^\d{5,}$/.test(id) ? 'https://apps.apple.com/app/id' + id : '';
       },
       historyLabel: function (f) { return (f.store === 'google' ? 'Google Play ' : 'App Store ') + String(f.app).trim().replace(/^https?:\/\//, '').slice(0, 24); },
-      fileName: function (f) { return f.store + '-' + String(f.app).trim().replace(/^https?:\/\/[^/]+\//, ''); }
+      fileName: function (f) { return f.store + '-' + afterHost(f.app); }
     },
     {
       id: 'social', label: 'Social', icon: 'social',
@@ -342,17 +366,17 @@
       build: function (f) {
         var v = String(f.user || '').trim();
         if (!v) return '';
-        if (isLink(v)) return normalizeUrl(v);
+        if (isLink(v)) return linkTo(v, SOCIAL_HOSTS);
         var u = handle(v);
         if (!u || /[\s/?#]/.test(u)) return '';
         for (var i = 0; i < SOCIAL.length; i++) if (SOCIAL[i][0] === f.network) return SOCIAL[i][2].replace('{u}', encodeURIComponent(u).replace(/%40/g, '@'));
         return '';
       },
-      historyLabel: function (f) {
+      historyLabel: function (f, p) {
         var v = String(f.user).trim();
-        return isLink(v) ? stripScheme(normalizeUrl(v)) : f.network + ' @' + handle(v);
+        return isLink(v) ? stripScheme(p) : f.network + ' @' + handle(v);
       },
-      fileName: function (f) { return f.network + '-' + handle(String(f.user).replace(/^https?:\/\/[^/]+\//, '')); }
+      fileName: function (f) { return f.network + '-' + handle(afterHost(f.user)); }
     },
     {
       id: 'paypal', label: 'PayPal', icon: 'wallet',
@@ -363,10 +387,12 @@
         { id: 'currency', label: 'Currency', type: 'select', half: true, options: [['', 'Payer chooses']].concat(CURRENCIES.map(function (c) { return [c, c]; })), value: '' }
       ],
       build: function (f) {
-        var u = String(f.user || '').trim().replace(/^(https?:\/\/)?(www\.)?paypal\.me\//i, '').replace(/^@/, '').split(/[/?#]/)[0];
+        // "yourname", "@yourname" or a pasted paypal.me link, which may carry an amount: paypal.me/yourname/5
+        var parts = handle(String(f.user || '').trim().replace(/^(https?:\/\/)?(www\.)?paypal\.me\//i, '')).split(/[/?#]/);
+        var u = parts[0];
         if (!/^[a-z0-9]{1,20}$/i.test(u)) return '';
-        var amt = decimal(f.amount);
-        return 'https://paypal.me/' + u + (amt && +amt > 0 ? '/' + amt + (f.currency || '') : '');
+        var amt = amount(f.amount) || amount((parts[1] || '').replace(/[a-z]+$/i, ''));
+        return 'https://paypal.me/' + u + (amt ? '/' + amt + (f.currency || '') : '');
       },
       historyLabel: function (f, p) { return stripScheme(p); },
       fileName: function (f, p) { return p.replace(/^https:\/\/paypal\.me\//, ''); }
@@ -382,11 +408,12 @@
       build: function (f) {
         var vpa = String(f.vpa || '').trim().replace(/^upi:\/\/pay\?pa=/i, '');
         if (!/^[a-z0-9._-]{2,256}@[a-z][a-z0-9.-]{1,63}$/i.test(vpa)) return '';
-        var amt = decimal(f.amount);
-        if (amt && +amt > 0) amt = (+amt).toFixed(2); else amt = '';
+        var amt = amount(f.amount);
+        if (amt) amt = (+amt).toFixed(2);
+        var name = String(f.name || '').trim(), note = String(f.note || '').trim();
         // NPCI linking spec: pa = payee address, pn = payee name, am = amount, cu = currency, tn = note
-        return 'upi://pay?pa=' + vpa + (f.name ? '&pn=' + encodeURIComponent(f.name.trim()) : '') +
-          (amt ? '&am=' + amt : '') + '&cu=INR' + (f.note ? '&tn=' + encodeURIComponent(f.note.trim()) : '');
+        return 'upi://pay?pa=' + vpa + (name ? '&pn=' + encodeURIComponent(name) : '') +
+          (amt ? '&am=' + amt : '') + '&cu=INR' + (note ? '&tn=' + encodeURIComponent(note) : '');
       },
       historyLabel: function (f) { return 'UPI ' + String(f.vpa).trim(); },
       fileName: function (f) { return String(f.vpa).trim().replace('@', '-at-'); }

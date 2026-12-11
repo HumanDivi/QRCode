@@ -45,3 +45,16 @@ test('the renderer uses the Design quiet zone default', () => {
   assert.equal(L.margin, D.LIMITS.margin.dflt);
   assert.equal(R.layout(model, D.renderOptions(D.defaults(), null), 1000).cell, L.cell);
 });
+
+test('SVG can carry a printed size, with the height following the frame', () => {
+  const model = R.buildMatrix('hi', 'L');
+  const plain = R.toSVG(model, D.renderOptions(D.defaults(), null), 500);
+  assert.match(plain, /width="500" height="500"/);
+  const framed = D.update(D.defaults(), { frame: { style: 'pill', text: '' } });
+  const L = R.layout(model, D.renderOptions(framed, null), 1000);
+  const svg = R.toSVG(model, D.renderOptions(framed, null), 500, { width: 5, unit: 'cm' });
+  const h = +svg.match(/height="([\d.]+)cm"/)[1];
+  assert.match(svg, /width="5cm"/);
+  assert.ok(Math.abs(h - 5 * L.H / L.T) < 0.01, String(h));
+  assert.match(R.toSVG(model, D.renderOptions(D.defaults(), null), 500, { width: 5, unit: 'px"><x' }), /width="500"/);
+});
