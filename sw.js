@@ -6,13 +6,14 @@
  */
 'use strict';
 
-var VERSION = 'freeqr-v1';
+var VERSION = 'freeqr-v2';
 var FILES = [
   './',
   'index.html',
   'manifest.webmanifest',
   'css/styles.css',
   'js/payloads.js',
+  'js/design.js',
   'js/render.js',
   'js/export.js',
   'js/app.js',

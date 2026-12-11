@@ -122,7 +122,7 @@
                 </div>
                 <div class="field">
                   <label for="grad-angle">Angle <output id="grad-angle-out">45°</output></label>
-                  <input type="range" id="grad-angle" min="0" max="360" step="15">
+                  <input type="range" id="grad-angle" step="15">
                 </div>
               </div>
             </div>
@@ -161,7 +161,7 @@
             <div id="logo-opts" class="hidden">
               <div class="field">
                 <label for="logo-size">Logo size <output id="logo-size-out">22%</output></label>
-                <input type="range" id="logo-size" min="10" max="32" step="1">
+                <input type="range" id="logo-size" step="1">
               </div>
               <label class="check"><input type="checkbox" id="logo-clear"> Hide dots behind the logo</label>
               <label class="check"><input type="checkbox" id="logo-backdrop"> White box behind the logo</label>
@@ -175,7 +175,7 @@
             <div id="frame-opts">
               <div class="field">
                 <label for="frame-text">Frame text</label>
-                <input type="text" id="frame-text" maxlength="40" placeholder="SCAN ME">
+                <input type="text" id="frame-text" placeholder="SCAN ME">
               </div>
               <div class="chips" id="frame-text-chips"></div>
               <div class="grid2">
@@ -204,7 +204,7 @@
             </div>
             <div class="field">
               <label for="margin">Quiet zone (white border) <output id="margin-out">4</output></label>
-              <input type="range" id="margin" min="0" max="10" step="1">
+              <input type="range" id="margin" step="1">
               <p class="hint">Scanners need some empty space around the code. 4 is the standard.</p>
             </div>
             <button type="button" class="btn ghost small" id="reset-design">Reset design</button>
@@ -282,6 +282,7 @@
   <script src="vendor/qrcode-generator.js"></script>
   <script src="vendor/jsQR.js"></script>
   <script src="js/payloads.js"></script>
+  <script src="js/design.js"></script>
   <script src="js/render.js"></script>
   <script src="js/export.js"></script>
   <script src="js/app.js"></script>

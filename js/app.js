@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var P = window.QRPayloads, R = window.QRRender, X = window.QRExport;
+  var P = window.QRPayloads, R = window.QRRender, X = window.QRExport, D = window.QRDesign;
   var $ = function (id) { return document.getElementById(id); };
 
   /* ---------- icons (24x24, stroked) ---------- */
@@ -33,61 +33,23 @@
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
-  /* ---------- defaults ---------- */
-  function defaultDesign() {
-    return {
-      fg: '#111827', bg: '#ffffff', transparent: false,
-      gradient: { on: false, type: 'linear', c2: '#4f46e5', angle: 45 },
-      eyeColor: { custom: false, frame: '#4f46e5', ball: '#111827' },
-      dotStyle: 'square', eyeFrame: 'square', eyeBall: 'square',
-      logo: { kind: null, icon: null, src: null, aspect: 1, size: 0.22, clear: true, backdrop: false },
-      frame: { style: 'none', text: 'SCAN ME', color: '#111827', textColor: '#ffffff' },
-      ec: 'M', margin: 4
-    };
-  }
+  /* ---------- state ---------- */
   var state = {
     mode: 'single',
     type: 'url',
     fields: {},
-    design: defaultDesign(),
+    design: D.defaults(), // always valid: only ever replaced by QRDesign functions
     exportSize: 1024,
     tab: 'colors'
   };
 
-  var DOT_STYLES = [['square', 'Square'], ['rounded', 'Rounded'], ['dots', 'Dots'], ['classy', 'Classy'], ['small', 'Tiny'], ['lines', 'Lines'], ['diamond', 'Diamond']];
-  var EYE_FRAMES = [['square', 'Square'], ['soft', 'Soft'], ['rounded', 'Rounded'], ['circle', 'Circle'], ['leaf', 'Leaf']];
-  var EYE_BALLS = [['square', 'Square'], ['rounded', 'Rounded'], ['circle', 'Circle'], ['leaf', 'Leaf']];
-  var FRAMES = [['none', 'No frame'], ['bottom', 'Label below'], ['top', 'Label above'], ['outline', 'Outline'], ['pill', 'Button']];
   var FRAME_TEXTS = ['SCAN ME', 'MENU', 'FREE WIFI', 'CONTACT ME', 'VISIT US', 'PAY HERE', 'REVIEW US', 'FOLLOW US'];
-  var LOGO_ICONS = ['link', 'wifi', 'pin', 'mail', 'phone', 'chat', 'calendar', 'user', 'heart', 'star', 'play', 'camera'];
-  var COLOR_PRESETS = [
-    { name: 'Classic black', fg: '#111827' },
-    { name: 'Indigo', fg: '#4f46e5' },
-    { name: 'Ocean', fg: '#0284c7', c2: '#1e3a8a' },
-    { name: 'Sunset', fg: '#ea580c', c2: '#be185d' },
-    { name: 'Forest', fg: '#047857', c2: '#14532d' },
-    { name: 'Grape', fg: '#7c3aed', c2: '#3b0764' },
-    { name: 'Cherry', fg: '#be123c' },
-    { name: 'Coffee', fg: '#78350f', bg: '#fffbeb' },
-    { name: 'Teal', fg: '#0f766e', c2: '#0e7490' },
-    { name: 'Night', fg: '#0f172a', c2: '#334155' }
-  ];
-  var TEMPLATES = [
-    { name: 'Classic', d: {} },
-    { name: 'Rounded', d: { fg: '#4f46e5', dotStyle: 'rounded', eyeFrame: 'rounded', eyeBall: 'rounded' } },
-    { name: 'Dots', d: { fg: '#0284c7', gradient: { on: true, type: 'linear', c2: '#1e3a8a', angle: 135 }, dotStyle: 'dots', eyeFrame: 'circle', eyeBall: 'circle' } },
-    { name: 'Scan me', d: { fg: '#ea580c', gradient: { on: true, type: 'linear', c2: '#be185d', angle: 45 }, dotStyle: 'classy', eyeFrame: 'leaf', eyeBall: 'leaf', frame: { style: 'bottom', color: '#be185d', textColor: '#ffffff' } } },
-    { name: 'Forest', d: { fg: '#047857', dotStyle: 'rounded', eyeFrame: 'soft', eyeBall: 'rounded', frame: { style: 'pill', color: '#047857', textColor: '#ffffff' } } },
-    { name: 'Elegant', d: { fg: '#111827', dotStyle: 'small', eyeFrame: 'soft', eyeBall: 'square', eyeColor: { custom: true, frame: '#b45309', ball: '#111827' }, frame: { style: 'outline', color: '#b45309' } } },
-    { name: 'Grape', d: { fg: '#7c3aed', gradient: { on: true, type: 'radial', c2: '#3b0764', angle: 0 }, dotStyle: 'dots', eyeFrame: 'rounded', eyeBall: 'circle', frame: { style: 'top', color: '#3b0764', textColor: '#ffffff' } } },
-    { name: 'Lines', d: { fg: '#0f172a', dotStyle: 'lines', eyeFrame: 'rounded', eyeBall: 'circle' } }
-  ];
 
   /* ---------- logo image ---------- */
   var logoImg = null;
   function logoSrc() {
     var l = state.design.logo;
-    if (l.kind === 'icon' && l.icon) return logoIconDataUrl(l.icon, state.design.eyeColor.custom ? state.design.eyeColor.frame : state.design.fg);
+    if (l.kind === 'icon' && l.icon) return logoIconDataUrl(l.icon, D.iconColor(state.design));
     if (l.kind === 'upload' && l.src) return l.src;
     return null;
   }
@@ -99,9 +61,6 @@
     img._src = src;
     img.onload = function () {
       if (img._src !== logoSrc()) return; // a newer logo was chosen meanwhile
-      if (state.design.logo.kind === 'upload') {
-        state.design.logo.aspect = (img.naturalWidth && img.naturalHeight) ? img.naturalWidth / img.naturalHeight : 1;
-      } else state.design.logo.aspect = 1;
       logoImg = img;
       if (cb) cb();
     };
@@ -109,6 +68,16 @@
       if (img._src !== logoSrc()) return;
       logoImg = null; toast('That image could not be loaded'); if (cb) cb(); };
     img.src = src;
+  }
+  // the loaded logo as the renderer needs it; the aspect ratio comes from the image, never from saved state
+  function logoImage() {
+    if (!logoImg) return null;
+    var w = logoImg.naturalWidth, h = logoImg.naturalHeight;
+    return { src: logoImg._src, aspect: w && h ? w / h : 1 };
+  }
+  // after any design change: load the logo if it changed, then refresh the controls and preview
+  function designChanged(after) {
+    refreshLogo(function () { syncDesignUI(); schedule(); if (after) after(); });
   }
 
   /* ---------- payload ---------- */
@@ -178,14 +147,10 @@
     return P.byId(state.type).build(fieldsFor(state.type));
   }
   function effectiveEc() {
-    return logoSrc() ? 'H' : state.design.ec;
+    return D.effectiveEc(state.design);
   }
-  function renderOpts(design) {
-    var d = design || state.design;
-    var o = JSON.parse(JSON.stringify(d));
-    o.logo.src = design ? null : logoSrc();
-    if (!o.logo.src) o.logo = null;
-    return o;
+  function renderOpts() {
+    return D.renderOptions(state.design, logoImage());
   }
 
   /* ---------- preview ---------- */
@@ -273,7 +238,7 @@
     var mods = m.n + 2 * d.margin;
     var minCm = Math.max(2, Math.ceil(mods * 0.05 * 10) / 10);
     var chars = new TextEncoder().encode(lastPayload).length;
-    $('meta').textContent = 'Version ' + m.version + ' · ' + m.n + '×' + m.n + ' modules · error correction ' + m.ec + (logoSrc() && state.design.ec !== 'H' ? ' (auto, for the logo)' : '') +
+    $('meta').textContent = 'Version ' + m.version + ' · ' + m.n + '×' + m.n + ' modules · error correction ' + m.ec + (D.hasLogo(d) && d.ec !== 'H' ? ' (auto, for the logo)' : '') +
       ' · ' + chars + ' bytes · print at least ' + minCm.toFixed(1) + ' cm wide';
   }
   function updateWarnings() {
@@ -320,7 +285,7 @@
   function verify(model, opts, payload) {
     var tries = [[480, 0], [360, 0], [480, 0.25], [640, 0.35]];
     for (var i = 0; i < tries.length; i++) {
-      var w = tries[i][0], cell = w / (model.n + 2 * (opts.margin == null ? 4 : opts.margin));
+      var w = tries[i][0], cell = R.layout(model, opts, w).cell;
       if (decodeCanvas(model, opts, w, tries[i][1] * cell) === payload) return true;
     }
     return false;
@@ -465,20 +430,23 @@
   function getKey(path) {
     return path.split('.').reduce(function (o, k) { return o[k]; }, state.design);
   }
+  // e.g. setKey('gradient.angle', 90): the Design module clamps and validates the value
   function setKey(path, v) {
-    var ks = path.split('.'), o = state.design;
-    for (var i = 0; i < ks.length - 1; i++) o = o[ks[i]];
+    var patch = {}, o = patch, ks = path.split('.');
+    for (var i = 0; i < ks.length - 1; i++) o = o[ks[i]] = {};
     o[ks[ks.length - 1]] = v;
+    state.design = D.update(state.design, patch);
   }
   function buildDesignControls() {
-    optGrid($('dot-styles'), DOT_STYLES, 'dotStyle', dotThumb);
-    optGrid($('eye-frames'), EYE_FRAMES, 'eyeFrame', function (s) { return eyeThumb('frame', s); });
-    optGrid($('eye-balls'), EYE_BALLS, 'eyeBall', function (s) { return eyeThumb('ball', s); });
-    optGrid($('frame-styles'), FRAMES, 'frame.style', frameThumb);
+    var cat = D.CATALOGUE;
+    optGrid($('dot-styles'), cat.dotStyles, 'dotStyle', dotThumb);
+    optGrid($('eye-frames'), cat.eyeFrames, 'eyeFrame', function (s) { return eyeThumb('frame', s); });
+    optGrid($('eye-balls'), cat.eyeBalls, 'eyeBall', function (s) { return eyeThumb('ball', s); });
+    optGrid($('frame-styles'), cat.frames, 'frame.style', frameThumb);
 
     var li = $('logo-icons');
     li.innerHTML = '';
-    LOGO_ICONS.forEach(function (name) {
+    cat.logoIcons.forEach(function (name) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'opt' + (state.design.logo.kind === 'icon' && state.design.logo.icon === name ? ' active' : '');
@@ -486,16 +454,15 @@
       b.title = name;
       b.innerHTML = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="currentColor"/><g transform="translate(11 11) scale(1.083)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[name] + '"/></g></svg>';
       b.onclick = function () {
-        var l = state.design.logo;
-        l.kind = 'icon'; l.icon = name; l.src = null;
-        refreshLogo(function () { syncDesignUI(); schedule(); });
+        state.design = D.withLogo(state.design, { icon: name });
+        designChanged();
       };
       li.appendChild(b);
     });
 
     var sw = $('color-presets');
     sw.innerHTML = '';
-    COLOR_PRESETS.forEach(function (p) {
+    D.PRESETS.forEach(function (p) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'swatch';
@@ -503,14 +470,8 @@
       b.setAttribute('aria-label', p.name);
       b.style.background = p.c2 ? 'linear-gradient(135deg,' + p.fg + ',' + p.c2 + ')' : p.fg;
       b.onclick = function () {
-        var d = state.design;
-        d.fg = p.fg;
-        d.bg = p.bg || '#ffffff';
-        d.gradient.on = !!p.c2;
-        if (p.c2) d.gradient.c2 = p.c2;
-        d.eyeColor.custom = false;
-        if (d.frame.style !== 'none') d.frame.color = p.c2 || p.fg;
-        refreshLogo(function () { syncDesignUI(); schedule(); });
+        state.design = D.withPreset(state.design, p.name);
+        designChanged();
       };
       sw.appendChild(b);
     });
@@ -521,41 +482,13 @@
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'chip'; b.textContent = t;
       b.onclick = function () {
-        state.design.frame.text = t;
-        if (state.design.frame.style === 'none') state.design.frame.style = 'bottom';
+        state.design = D.withFrameText(state.design, t);
         syncDesignUI(); schedule();
       };
       ch.appendChild(b);
     });
 
     buildTemplates();
-  }
-  // Designs can come from share links, so accept only known values.
-  function sanitizeDesign(raw) {
-    var d = defaultDesign();
-    if (!raw || typeof raw !== 'object') return d;
-    function color(v, dflt) { return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : dflt; }
-    function oneOf(v, list, dflt) { return list.some(function (o) { return o[0] === v; }) ? v : dflt; }
-    function bool(v, dflt) { return typeof v === 'boolean' ? v : dflt; }
-    function num(v, lo, hi, dflt) { v = +v; return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt; }
-    var g = raw.gradient || {}, e = raw.eyeColor || {}, l = raw.logo || {}, fr = raw.frame || {};
-    d.fg = color(raw.fg, d.fg);
-    d.bg = color(raw.bg, d.bg);
-    d.transparent = bool(raw.transparent, false);
-    d.gradient = { on: bool(g.on, false), type: g.type === 'radial' ? 'radial' : 'linear', c2: color(g.c2, d.gradient.c2), angle: num(g.angle, 0, 360, 45) };
-    d.eyeColor = { custom: bool(e.custom, false), frame: color(e.frame, d.eyeColor.frame), ball: color(e.ball, d.eyeColor.ball) };
-    d.dotStyle = oneOf(raw.dotStyle, DOT_STYLES, 'square');
-    d.eyeFrame = oneOf(raw.eyeFrame, EYE_FRAMES, 'square');
-    d.eyeBall = oneOf(raw.eyeBall, EYE_BALLS, 'square');
-    d.logo.size = num(l.size, 0.1, 0.32, 0.22);
-    d.logo.clear = bool(l.clear, true);
-    d.logo.backdrop = bool(l.backdrop, false);
-    if (l.kind === 'icon' && ICONS[l.icon] && LOGO_ICONS.indexOf(l.icon) >= 0) { d.logo.kind = 'icon'; d.logo.icon = l.icon; }
-    if (l.kind === 'upload' && typeof l.src === 'string' && /^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/.test(l.src)) { d.logo.kind = 'upload'; d.logo.src = l.src; }
-    d.frame = { style: oneOf(fr.style, FRAMES, 'none'), text: typeof fr.text === 'string' ? fr.text.slice(0, 40) : 'SCAN ME', color: color(fr.color, d.frame.color), textColor: color(fr.textColor, d.frame.textColor) };
-    d.ec = /^[LMQH]$/.test(raw.ec) ? raw.ec : 'M';
-    d.margin = Math.round(num(raw.margin, 0, 10, 4));
-    return d;
   }
   function sanitizeFields(type, raw) {
     var out = {};
@@ -567,35 +500,20 @@
     });
     return out;
   }
-  function mergeDesign(base, patch) {
-    Object.keys(patch).forEach(function (k) {
-      if (patch[k] && typeof patch[k] === 'object' && !Array.isArray(patch[k])) {
-        base[k] = base[k] || {};
-        mergeDesign(base[k], patch[k]);
-      } else base[k] = patch[k];
-    });
-    return base;
-  }
   function buildTemplates() {
     var el = $('templates');
     el.innerHTML = '';
-    TEMPLATES.forEach(function (t) {
-      var d = mergeDesign(defaultDesign(), JSON.parse(JSON.stringify(t.d)));
-      d.margin = 2;
+    D.TEMPLATES.forEach(function (t) {
+      var d = D.update(D.withTemplate(D.defaults(), t.name), { margin: 2 });
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'tpl'; b.title = t.name + ' style';
-      var c = R.toCanvas(sampleModel, renderOpts(d), 140, null);
+      var c = R.toCanvas(sampleModel, D.renderOptions(d, null), 140, null);
       b.appendChild(c);
       var s = document.createElement('span'); s.textContent = t.name;
       b.appendChild(s);
       b.onclick = function () {
-        var cur = state.design;
-        var next = mergeDesign(defaultDesign(), JSON.parse(JSON.stringify(t.d)));
-        next.logo = cur.logo;
-        next.frame.text = cur.frame.text || 'SCAN ME';
-        next.ec = cur.ec; next.margin = cur.margin;
-        state.design = next;
-        refreshLogo(function () { syncDesignUI(); schedule(); });
+        state.design = D.withTemplate(state.design, t.name);
+        designChanged();
       };
       el.appendChild(b);
     });
@@ -674,23 +592,27 @@
     bindCheck('eye-custom', 'eyeColor.custom');
     bindCheck('logo-clear', 'logo.clear');
     bindCheck('logo-backdrop', 'logo.backdrop');
-    $('grad-type').onchange = function () { state.design.gradient.type = this.value; syncDesignUI(); schedule(); };
-    $('grad-angle').oninput = function () { state.design.gradient.angle = +this.value; $('grad-angle-out').textContent = this.value + '°'; schedule(); };
-    $('logo-size').oninput = function () { state.design.logo.size = this.value / 100; $('logo-size-out').textContent = this.value + '%'; schedule(); };
-    $('frame-text').oninput = function () { state.design.frame.text = this.value; schedule(); };
-    $('ec').onchange = function () { state.design.ec = this.value; schedule(); };
-    $('margin').oninput = function () { state.design.margin = +this.value; $('margin-out').textContent = this.value; schedule(); };
+    var lim = D.LIMITS;
+    $('grad-angle').min = lim.angle.min; $('grad-angle').max = lim.angle.max;
+    $('logo-size').min = Math.round(lim.logoSize.min * 100); $('logo-size').max = Math.round(lim.logoSize.max * 100);
+    $('margin').min = lim.margin.min; $('margin').max = lim.margin.max;
+    $('frame-text').maxLength = lim.frameText;
+    $('grad-type').onchange = function () { setKey('gradient.type', this.value); syncDesignUI(); schedule(); };
+    $('grad-angle').oninput = function () { setKey('gradient.angle', +this.value); $('grad-angle-out').textContent = this.value + '°'; schedule(); };
+    $('logo-size').oninput = function () { setKey('logo.size', this.value / 100); $('logo-size-out').textContent = this.value + '%'; schedule(); };
+    $('frame-text').oninput = function () { setKey('frame.text', this.value); schedule(); };
+    $('ec').onchange = function () { setKey('ec', this.value); schedule(); };
+    $('margin').oninput = function () { setKey('margin', +this.value); $('margin-out').textContent = this.value; schedule(); };
     $('export-size').onchange = function () { state.exportSize = +this.value; $('bulk-size').value = Math.min(2048, state.exportSize); autosave(); };
     $('bulk-size').onchange = function () { state.exportSize = +this.value; $('export-size').value = this.value; autosave(); };
     $('reset-design').onclick = function () {
-      state.design = defaultDesign();
-      refreshLogo(function () { syncDesignUI(); schedule(); });
+      state.design = D.defaults();
+      designChanged();
       toast('Design reset');
     };
     $('logo-remove').onclick = function () {
-      var l = state.design.logo;
-      l.kind = null; l.icon = null; l.src = null;
-      refreshLogo(function () { syncDesignUI(); schedule(); });
+      state.design = D.withLogo(state.design, null);
+      designChanged();
     };
 
     // design tabs
@@ -741,9 +663,8 @@
     rd.readAsDataURL(f);
   }
   function useLogo(src) {
-    var l = state.design.logo;
-    l.kind = 'upload'; l.src = src; l.icon = null;
-    refreshLogo(function () { syncDesignUI(); schedule(); toast('Logo added'); });
+    state.design = D.withLogo(state.design, { src: src });
+    designChanged(function () { toast('Logo added'); });
   }
 
   /* ---------- downloads ---------- */
@@ -849,14 +770,8 @@
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new TextDecoder().decode(bytes);
   }
-  function portableDesign() {
-    var d = JSON.parse(JSON.stringify(state.design));
-    if (d.logo.kind === 'upload') d.logo = mergeDesign(defaultDesign().logo, { size: d.logo.size });
-    d.logo.src = null;
-    return d;
-  }
   function shareUrl() {
-    var s = { v: 1, t: state.type, f: fieldsFor(state.type), d: portableDesign() };
+    var s = { v: 1, t: state.type, f: fieldsFor(state.type), d: D.portable(state.design) };
     return location.origin + location.pathname + '#s=' + b64urlEncode(JSON.stringify(s));
   }
   function loadFromHash() {
@@ -873,7 +788,7 @@
       state.type = type;
       state.fields[type] = sanitizeFields(type, fields);
     }
-    if (design) state.design = sanitizeDesign(design);
+    if (design) state.design = D.sanitize(design);
   }
 
   /* ---------- autosave + history ---------- */
@@ -886,7 +801,7 @@
         localStorage.setItem(LS_STATE, JSON.stringify({ type: state.type, fields: state.fields, design: state.design, exportSize: state.exportSize }));
       } catch (e) {
         try {
-          var d = portableDesign();
+          var d = D.portable(state.design);
           localStorage.setItem(LS_STATE, JSON.stringify({ type: state.type, fields: state.fields, design: d, exportSize: state.exportSize }));
         } catch (e2) { /* storage full or blocked */ }
       }
@@ -899,7 +814,7 @@
       state.fields = {};
       P.TYPES.forEach(function (t) { if (s.fields && s.fields[t.id]) state.fields[t.id] = sanitizeFields(t.id, s.fields[t.id]); });
       if (s.type) state.type = P.byId(s.type).id;
-      if (s.design) state.design = sanitizeDesign(s.design);
+      if (s.design) state.design = D.sanitize(s.design);
       if ([512, 1024, 2048, 4096].indexOf(+s.exportSize) >= 0) state.exportSize = +s.exportSize;
     } catch (e) { /* ignore */ }
   }
@@ -926,8 +841,8 @@
   function addHistory() {
     if (state.mode !== 'single' || !lastModel) return;
     var thumb = R.toCanvas(lastModel, renderOpts(), 160, logoImg).toDataURL('image/png');
-    var design = JSON.parse(JSON.stringify(state.design));
-    if (design.logo.kind === 'upload' && design.logo.src && design.logo.src.length > 250000) design = portableDesign();
+    var design = state.design;
+    if (design.logo.kind === 'upload' && design.logo.src.length > 250000) design = D.portable(design);
     var entry = { id: Date.now(), type: state.type, label: label(), payload: lastPayload, fields: JSON.parse(JSON.stringify(fieldsFor(state.type))), design: design, thumb: thumb };
     var h = getHistory().filter(function (x) { return !(x.payload === entry.payload && JSON.stringify(x.design) === JSON.stringify(entry.design)); });
     h.unshift(entry);
@@ -955,7 +870,7 @@
         setMode('single');
         applySaved(x.type, x.fields, x.design);
         buildTypeGrid(); buildForm();
-        refreshLogo(function () { syncDesignUI(); schedule(); });
+        designChanged();
         toast('Opened "' + (x.label || x.type) + '"');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       };
@@ -1093,7 +1008,7 @@
     history.replaceState(null, '', location.pathname + location.search);
   }
   window.addEventListener('hashchange', function () {
-    if (loadFromHash()) { buildTypeGrid(); buildForm(); refreshLogo(function () { syncDesignUI(); schedule(); }); }
+    if (loadFromHash()) { buildTypeGrid(); buildForm(); designChanged(); }
   });
   // exposed for automated tests
   window.FreeQR = { state: state, currentPayload: currentPayload, render: render };
