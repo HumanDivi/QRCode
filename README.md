@@ -2,7 +2,7 @@
 
 A free QR code generator that runs entirely in your browser. No signup, no watermark, and codes never expire.
 
-**Live:** https://humandivi.github.io/QR-Code/
+**Live:** https://humandivi.github.io/QRCode/
 
 ## Why
 
