@@ -172,16 +172,27 @@
     };
   }
 
+  var LOGO_SPAN = 0.6;
+  var WIDE_COST = 0.15; // each step of extra width costs a little more, since a wide box crosses more codewords
   // logo box in canvas coordinates
   function logoBox(model, opts, L) {
     if (!opts.logo || !opts.logo.src) return null;
     var size = Math.min(LIMITS.logoSize.max, Math.max(LIMITS.logoSize.min, +opts.logo.size || LIMITS.logoSize.dflt));
     var area = model.n * L.cell;
-    var w = area * size, h = w;
-    var aspect = opts.logo.aspect || 1;
-    if (aspect > 1) h = w / aspect; else w = h * aspect;
+    // A logo of any shape hides as many dots as a square one of the same size, counting the
+    // gap cleared around it, so a wide wordmark gets taller (and easier to read) instead of a
+    // thin strip. It never spans more than LOGO_SPAN of the code, and with its cleared gap it
+    // stays inside the timing lines 7 dots in from the edges, which small codes need to scan.
+    var aspect = opts.logo.aspect > 0 ? opts.logo.aspect : 1, side = area * size, pad = L.cell * 0.6;
+    var span = Math.min(area * LOGO_SPAN, (model.n - 14) * L.cell - 2 * pad), a = Math.max(aspect, 1 / aspect), budget = (side + 2 * pad) * (side + 2 * pad) / (1 + WIDE_COST * (a - 1));
+    // the long side is a times the short one: solve (a*t + 2*pad) * (t + 2*pad) = budget for t
+    var B = 2 * pad * (a + 1), C = 4 * pad * pad - budget;
+    var t = (-B + Math.sqrt(B * B - 4 * a * C)) / (2 * a);
+    var w = aspect >= 1 ? a * t : t, h = aspect >= 1 ? t : a * t;
+    if (w > span) { w = span; h = w / aspect; }
+    if (h > span) { h = span; w = h * aspect; }
     var cx = L.ox + area / 2, cy = L.oy + area / 2;
-    return { x: cx - w / 2, y: cy - h / 2, w: w, h: h, pad: L.cell * 0.6 };
+    return { x: cx - w / 2, y: cy - h / 2, w: w, h: h, pad: pad };
   }
 
   // A logo outline: { w, h, on } with on[y * w + x] truthy where the logo has visible pixels.

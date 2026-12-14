@@ -183,13 +183,30 @@ test('a see-through logo never sits in a white box unless the person picks one a
   assert.equal(D.withLogoBackgroundRemoved(D.withLogo(boxed, { icon: 'wifi' }), true).logo.removeBg, false, 'icons have no background to remove');
 });
 
-test('the margin defaults to 2 dots, and a 4 saved by older versions is upgraded once', () => {
-  assert.equal(D.defaults().margin, 2);
-  assert.equal(D.upgradeSaved({ margin: 4 }).margin, 2, 'saved before versions existed');
-  assert.equal(D.upgradeSaved({ margin: 4 }, 1).margin, 2);
-  assert.equal(D.upgradeSaved({ margin: 4 }, D.SAVE_VERSION).margin, 4, 'chosen after the change: kept');
+test('the margin defaults to 1 dot, and old saved defaults are upgraded once', () => {
+  assert.equal(D.defaults().margin, 1);
+  assert.equal(D.upgradeSaved({ margin: 4 }).margin, 1, 'the default before version 2');
+  assert.equal(D.upgradeSaved({ margin: 4 }, 1).margin, 1);
+  assert.equal(D.upgradeSaved({ margin: 2 }, 2).margin, 1, 'the default before version 3');
+  assert.equal(D.upgradeSaved({ margin: 2 }).margin, 1);
+  assert.equal(D.upgradeSaved({ margin: 4 }, 2).margin, 4, 'chosen while 2 was the default: kept');
+  assert.equal(D.upgradeSaved({ margin: 2 }, D.SAVE_VERSION).margin, 2, 'chosen after the change: kept');
+  assert.equal(D.upgradeSaved({ margin: 4 }, D.SAVE_VERSION).margin, 4);
   assert.equal(D.upgradeSaved({ margin: 6 }).margin, 6, 'any other choice is kept');
   assert.equal(D.upgradeSaved({ margin: 0 }).margin, 0);
   assert.equal(D.sanitize({ margin: 4 }).margin, 4, 'share links keep what was sent');
-  assert.equal(D.upgradeSaved(null).margin, 2);
+  assert.equal(D.upgradeSaved(null).margin, 1);
+});
+
+test('frames with a border around the code keep at least a 2-dot margin', () => {
+  const d = D.update(D.defaults(), { margin: 1 });
+  assert.equal(D.effectiveMargin(d), 1);
+  for (const style of ['bottom', 'top', 'outline']) {
+    const f = D.update(d, { frame: { style } });
+    assert.equal(f.margin, 1, 'the choice itself is kept');
+    assert.equal(D.effectiveMargin(f), 2, style);
+    assert.equal(D.renderOptions(f, null).margin, 2, style + ' is drawn with 2');
+  }
+  assert.equal(D.effectiveMargin(D.update(d, { frame: { style: 'pill' } })), 1);
+  assert.equal(D.effectiveMargin(D.update(D.defaults(), { margin: 5, frame: { style: 'bottom' } })), 5);
 });

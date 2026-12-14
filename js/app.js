@@ -303,7 +303,7 @@
   }
   function updateMeta() {
     var m = lastModel, d = state.design, unit = state.output.unit;
-    var mods = m.n + 2 * d.margin;
+    var mods = m.n + 2 * D.effectiveMargin(d);
     var minCm = Math.max(2, Math.ceil(mods * 0.05 * 10) / 10);
     var minText = unit === 'in' ? (Math.ceil(minCm / 2.54 * 10) / 10).toFixed(1) + ' in' : minCm.toFixed(1) + ' cm';
     var chars = new TextEncoder().encode(lastPayload).length;
@@ -321,8 +321,8 @@
     if (minC < 3) msgs.push('Low contrast (' + minC.toFixed(1) + ':1). Use a darker code color or lighter background so every phone can read it.');
     if (R.luminance(d.fg) > R.luminance(bg)) msgs.push('Light code on a dark background is "inverted". Many phones read it, but some scanners can\'t.');
     if (d.transparent) msgs.push('Transparent background: place it on a light surface so the code stays readable.');
-    if (d.margin < 2) msgs.push('A margin under 2 dots can make the code hard to scan if it touches other graphics.');
-    var across = lastModel.n + 2 * d.margin, o = state.output;
+    if (d.margin < 1) msgs.push('With no margin the code can be hard to scan if it touches other graphics. Leave at least 1 dot.');
+    var across = lastModel.n + 2 * D.effectiveMargin(d), o = state.output;
     if (O.tooSmallToPrint(o, across)) msgs.push('Printed at ' + o.size + ' ' + o.unit + ' this code\'s dots are very small. Print it at least ' + O.minPrintWidth(o, across) + ' ' + o.unit + ' wide so phones can read it.');
     // below about 2.5 pixels a dot, an image is too coarse for some scanners to read reliably
     var minPx = Math.ceil(across * 2.5);
@@ -652,6 +652,11 @@
     $(id).addEventListener('change', function () { setKey(path, $(id).checked); if (after) after(); syncDesignUI(); onColorChange(); });
   }
 
+  // the margin as chosen, and what is drawn when the frame needs more
+  function marginText(d) {
+    var eff = D.effectiveMargin(d);
+    return eff === d.margin ? String(d.margin) : d.margin + ' (' + eff + ' with this frame)';
+  }
   function syncDesignUI() {
     var d = state.design;
     [['fg', d.fg], ['bg', d.bg], ['grad-c2', d.gradient.c2], ['eye-frame-c', d.eyeColor.frame], ['eye-ball-c', d.eyeColor.ball],
@@ -675,7 +680,7 @@
     $('frame-text-color').closest('.field').classList.toggle('hidden', d.frame.style === 'outline');
     $('ec').value = d.ec;
     $('margin').value = d.margin;
-    $('margin-out').textContent = d.margin;
+    $('margin-out').textContent = marginText(d);
     $('transparent-quick').checked = d.transparent;
     [['dot-styles', d.dotStyle], ['eye-frames', d.eyeFrame], ['eye-balls', d.eyeBall], ['frame-styles', d.frame.style],
      ['logo-icons', d.logo.kind === 'icon' ? d.logo.icon : null]].forEach(function (p) {
@@ -739,7 +744,7 @@
     $('logo-size').oninput = function () { setKey('logo.size', this.value / 100); $('logo-size-out').textContent = this.value + '%'; schedule(); };
     $('frame-text').oninput = function () { setKey('frame.text', this.value); schedule(); };
     $('ec').onchange = function () { setKey('ec', this.value); schedule(); };
-    $('margin').oninput = function () { setKey('margin', +this.value); $('margin-out').textContent = this.value; schedule(); };
+    $('margin').oninput = function () { setKey('margin', +this.value); $('margin-out').textContent = marginText(state.design); schedule(); };
     $('transparent-quick').onchange = function () { setKey('transparent', this.checked); syncDesignUI(); onColorChange(); };
     $('goto-advanced').onclick = function () {
       document.querySelector('.dtab[data-tab="advanced"]').click();

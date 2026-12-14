@@ -18,7 +18,7 @@
 
   /* ---------- limits and catalogue ---------- */
   var LIMITS = {
-    margin: { min: 0, max: 10, dflt: 2 },        // quiet zone, in modules: 2 scans as well as the standard 4 on a light surface
+    margin: { min: 0, max: 10, dflt: 1 },        // quiet zone, in modules: on a light surface 1 scans as well as the standard 4
     logoSize: { min: 0.1, max: 0.32, dflt: 0.22 }, // logo width as a share of the code
     angle: { min: 0, max: 360, dflt: 45 },        // linear gradient angle, degrees
     frameText: 40                                 // characters
@@ -143,12 +143,13 @@
   }
 
   // A design saved on this device, by the app version `version` (missing before version 2).
-  // Before version 2 the default margin was 4 and almost nobody changed it, so a saved 4 becomes
-  // today's default. Share links are left alone: they are a design someone chose to send.
-  var SAVE_VERSION = 2;
+  // The default margin was 4 before version 2 and 2 before version 3. Almost nobody changed it,
+  // so a saved old default becomes today's default. Share links are left alone: they are a
+  // design someone chose to send.
+  var SAVE_VERSION = 3;
   function upgradeSaved(raw, version) {
     var d = sanitize(raw);
-    if (!(version >= 2) && d.margin === 4) d.margin = LIMITS.margin.dflt;
+    if ((!(version >= 2) && d.margin === 4) || (!(version >= 3) && d.margin === 2)) d.margin = LIMITS.margin.dflt;
     return d;
   }
 
@@ -225,6 +226,15 @@
     return hasLogo(design) ? 'H' : sanitize(design).ec;
   }
 
+  // Frames with a colored border right around the code: a 1-dot gap between that border and
+  // the corner squares can look like an extra ring to a scanner, so they keep at least 2 dots.
+  var FRAME_MIN_MARGIN = { bottom: 2, top: 2, outline: 2 };
+  // The margin actually drawn: the person's choice, or more if the frame needs it.
+  function effectiveMargin(design) {
+    var d = sanitize(design);
+    return Math.max(d.margin, FRAME_MIN_MARGIN[d.frame.style] || 0);
+  }
+
   // Built-in icons are drawn in the corner color when corners have their own color.
   function iconColor(design) {
     var d = sanitize(design);
@@ -243,6 +253,7 @@
   // used when clearing dots to follow the logo.
   function renderOptions(design, image) {
     var o = sanitize(design);
+    o.margin = effectiveMargin(o);
     if (o.logo.kind && image && image.src) {
       o.logo.src = image.src;
       o.logo.aspect = image.aspect > 0 ? image.aspect : 1;
@@ -268,6 +279,7 @@
     withLogoBackgroundRemoved: withLogoBackgroundRemoved,
     hasLogo: hasLogo,
     effectiveEc: effectiveEc,
+    effectiveMargin: effectiveMargin,
     iconColor: iconColor,
     portable: portable,
     renderOptions: renderOptions
