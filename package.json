@@ -1,0 +1,8 @@
+{
+  "name": "freeqr",
+  "private": true,
+  "description": "Free client-side QR code generator. No build step; package.json exists only to run the tests.",
+  "scripts": {
+    "test": "node --test"
+  }
+}
