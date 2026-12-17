@@ -183,30 +183,34 @@ test('a see-through logo never sits in a white box unless the person picks one a
   assert.equal(D.withLogoBackgroundRemoved(D.withLogo(boxed, { icon: 'wifi' }), true).logo.removeBg, false, 'icons have no background to remove');
 });
 
-test('the margin defaults to 1 dot, and old saved defaults are upgraded once', () => {
-  assert.equal(D.defaults().margin, 1);
-  assert.equal(D.upgradeSaved({ margin: 4 }).margin, 1, 'the default before version 2');
-  assert.equal(D.upgradeSaved({ margin: 4 }, 1).margin, 1);
-  assert.equal(D.upgradeSaved({ margin: 2 }, 2).margin, 1, 'the default before version 3');
-  assert.equal(D.upgradeSaved({ margin: 2 }).margin, 1);
-  assert.equal(D.upgradeSaved({ margin: 4 }, 2).margin, 4, 'chosen while 2 was the default: kept');
-  assert.equal(D.upgradeSaved({ margin: 2 }, D.SAVE_VERSION).margin, 2, 'chosen after the change: kept');
-  assert.equal(D.upgradeSaved({ margin: 4 }, D.SAVE_VERSION).margin, 4);
-  assert.equal(D.upgradeSaved({ margin: 6 }).margin, 6, 'any other choice is kept');
-  assert.equal(D.upgradeSaved({ margin: 0 }).margin, 0);
+test('the margin is a share of the image; margins saved in dots are converted once', () => {
+  assert.equal(D.defaults().margin, 4);
+  assert.equal(D.SAVE_VERSION, 4);
+  // old defaults (4, then 2, then 1 dot) become today's default
+  assert.equal(D.upgradeSaved({ margin: 4 }).margin, 4);
+  assert.equal(D.upgradeSaved({ margin: 2 }, 2).margin, 4);
+  assert.equal(D.upgradeSaved({ margin: 1 }, 3).margin, 4);
+  // a number of dots someone chose becomes about the same share of the image
+  assert.equal(D.upgradeSaved({ margin: 4 }, 2).margin, 14);
+  assert.equal(D.upgradeSaved({ margin: 3 }, 3).margin, 11);
+  assert.equal(D.upgradeSaved({ margin: 10 }, 3).margin, 20);
+  assert.equal(D.upgradeSaved({ margin: 0 }, 3).margin, 0);
+  // saved by this version: kept as it is
+  assert.equal(D.upgradeSaved({ margin: 1 }, 4).margin, 1);
   assert.equal(D.sanitize({ margin: 4 }).margin, 4, 'share links keep what was sent');
-  assert.equal(D.upgradeSaved(null).margin, 1);
+  assert.equal(D.upgradeSaved(null).margin, 4);
 });
 
-test('frames with a border around the code keep at least a 2-dot margin', () => {
-  const d = D.update(D.defaults(), { margin: 1 });
-  assert.equal(D.effectiveMargin(d), 1);
+test('the margin never gets thinner than 1 dot, or 2 for frames with a border around the code', () => {
+  const d = D.defaults();
+  assert.equal(D.minMargin(d), 1);
+  assert.equal(D.minMargin(D.update(d, { margin: 0 })), 0, 'no margin is allowed when asked for');
   for (const style of ['bottom', 'top', 'outline']) {
     const f = D.update(d, { frame: { style } });
-    assert.equal(f.margin, 1, 'the choice itself is kept');
-    assert.equal(D.effectiveMargin(f), 2, style);
-    assert.equal(D.renderOptions(f, null).margin, 2, style + ' is drawn with 2');
+    assert.equal(D.minMargin(f), 2, style);
+    assert.equal(D.minMargin(D.update(f, { margin: 0 })), 2, style + ' needs its 2 even at 0');
+    const o = D.renderOptions(f, null);
+    assert.equal(o.minMargin, 2); assert.equal(o.border, 0.04);
   }
-  assert.equal(D.effectiveMargin(D.update(d, { frame: { style: 'pill' } })), 1);
-  assert.equal(D.effectiveMargin(D.update(D.defaults(), { margin: 5, frame: { style: 'bottom' } })), 5);
+  assert.equal(D.minMargin(D.update(d, { frame: { style: 'pill' } })), 1);
 });

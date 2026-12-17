@@ -3,6 +3,14 @@
   "private": true,
   "description": "Free client-side QR code generator. No build step; package.json exists only to run the tests.",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "test:browser": "node --test --test-concurrency=1 tests/browser/*.spec.js",
+    "test:all": "npm test && npm run test:browser"
+  },
+  "devDependencies": {
+    "@zxing/library": "^0.21.3",
+    "jpeg-js": "^0.4.4",
+    "playwright": "^1.63.0",
+    "pngjs": "^7.0.0"
   }
 }

@@ -11,7 +11,7 @@ const D = globalThis.QRDesign, R = globalThis.QRRender;
 const ids = pairs => pairs.map(p => p[0]);
 // a lone dot and a dot inside a vertical run: each style must differ from square in at least one
 const NEIGHBOURS = [{ t: false, r: false, b: false, l: false }, { t: true, r: false, b: true, l: false }];
-const shapes = (s) => NEIGHBOURS.map(n => R.dotPath(s, 0, 0, 10, n)).join('|');
+const shapes = (s) => NEIGHBOURS.map(n => R.dotPath(s, 0, 0, 10, 10, n)).join('|');
 
 test('every dot style has its own shape', () => {
   const square = shapes('square');
@@ -19,10 +19,11 @@ test('every dot style has its own shape', () => {
 });
 
 test('every corner frame and corner center style has its own shape', () => {
-  const frame = R.eyeFramePath('square', 0, 0, 10, 'tl');
-  for (const s of ids(D.CATALOGUE.eyeFrames).filter(s => s !== 'square')) assert.notEqual(R.eyeFramePath(s, 0, 0, 10, 'tl'), frame, s);
-  const ball = R.eyeBallPath('square', 0, 0, 10, 'tl');
-  for (const s of ids(D.CATALOGUE.eyeBalls).filter(s => s !== 'square')) assert.notEqual(R.eyeBallPath(s, 0, 0, 10, 'tl'), ball, s);
+  const g = [0, 10, 20, 30, 40, 50, 60, 70]; // an eye's 8 grid lines, 10 apart
+  const frame = R.eyeFramePath('square', g, g, 10, 'tl');
+  for (const s of ids(D.CATALOGUE.eyeFrames).filter(s => s !== 'square')) assert.notEqual(R.eyeFramePath(s, g, g, 10, 'tl'), frame, s);
+  const ball = R.eyeBallPath('square', g, g, 10, 'tl');
+  for (const s of ids(D.CATALOGUE.eyeBalls).filter(s => s !== 'square')) assert.notEqual(R.eyeBallPath(s, g, g, 10, 'tl'), ball, s);
 });
 
 test('the renderer knows exactly the frames in the catalogue', () => {
@@ -39,11 +40,13 @@ test('every template renders to SVG', () => {
   }
 });
 
-test('the renderer uses the Design quiet zone default', () => {
-  const model = R.buildMatrix('hi', 'L');
-  const L = R.layout(model, {}, 1000);
-  assert.equal(L.margin, D.LIMITS.margin.dflt);
-  assert.equal(R.layout(model, D.renderOptions(D.defaults(), null), 1000).cell, L.cell);
+test('the renderer draws the Design margin as a share of the image', () => {
+  const model = R.buildMatrix('https://example.com/a-link', 'M');
+  const L = R.layout(model, D.renderOptions(D.defaults(), null), 1000);
+  // modules land on whole pixels, which moves the border by at most a quarter pixel per dot
+  assert.ok(Math.abs(L.ox - 1000 * D.LIMITS.margin.dflt / 100) <= model.n / 4 + 1, 'border ' + L.ox);
+  assert.ok(Number.isInteger(L.cell));
+  assert.equal(R.layout(model, { margin: 4 }, 1000).margin, 4, 'callers can still ask for a number of dots');
 });
 
 test('SVG can carry a printed size, with the height following the frame', () => {
@@ -79,19 +82,24 @@ test('dots behind a logo: kept, cleared in a box, or cleared around the logo out
   assert.equal(dots('shape', { src, aspect: 1, mask: { w: 2, h: 2, on: [1] } }), box, 'a broken outline is ignored');
 });
 
-test('small images get whole-pixel modules so their edges stay sharp', () => {
-  const model = R.buildMatrix('https://example.com/size-test', 'M'); // 29 modules + 8 quiet zone
-  assert.equal(model.n, 29);
-  const four = D.update(D.defaults(), { margin: 4 });
-  const L = R.layout(model, D.renderOptions(four, null), 80); // 2.16 px a module
-  assert.equal(L.cell, 2);
-  assert.ok(Number.isInteger(L.ox) && Number.isInteger(L.oy));
-  assert.ok(L.ox >= 4 * 2, 'the leftover pixels go into the quiet zone');
+test('in images every module is the same whole number of pixels, and the border takes the rest', () => {
+  const model = R.buildMatrix('https://example.com/size-test', 'M'); // 29 modules
+  for (const W of [64, 80, 95, 300, 720, 777, 1024, 2048]) {
+    const L = R.layout(model, D.renderOptions(D.defaults(), null), W);
+    if (W >= 300) assert.ok(Number.isInteger(L.cell), `${W}px: modules ${L.cell.toFixed(2)} px`);
+    if (!Number.isInteger(L.cell)) continue; // a tiny image where rounding would shrink the code too much
+    const g = R.grid(L, true);
+    for (const lines of [g.x, g.y]) {
+      lines.forEach(v => assert.ok(Number.isInteger(v), W + 'px: edge at ' + v));
+      for (let i = 1; i < lines.length; i++) assert.equal(lines[i] - lines[i - 1], L.cell, `${W}px: uneven modules`);
+    }
+    assert.ok(L.cell / (W / (model.n + 2 * L.margin)) >= 0.8, `${W}px: the code shrank by more than a fifth`);
+  }
+  // when rounding would shrink the code by more than a fifth, it isn't done
+  assert.equal(R.layout(model, { margin: 4 }, 95).cell, 95 / 37);
   // no quiet zone: nowhere to put leftover pixels, so the code keeps its exact size
-  assert.equal(R.layout(model, D.renderOptions(D.update(four, { margin: 0 }), null), 80).cell, 80 / 29);
-  // when rounding down would shrink the code by more than a fifth, it isn't done
-  assert.equal(R.layout(model, D.renderOptions(four, null), 95).cell, 95 / 37);
-  // big images: the code shrinks by under a module
-  const big = R.layout(model, D.renderOptions(four, null), 1024);
-  assert.ok(1024 / 37 - big.cell < 1 && Number.isInteger(big.cell));
+  assert.equal(R.layout(model, { margin: 0 }, 80).cell, 80 / 29);
+  // vector output keeps the exact lines
+  const L = R.layout(model, { margin: 4 }, 95);
+  assert.equal(R.grid(L, false).x[3], L.ox + 3 * L.cell);
 });

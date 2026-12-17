@@ -231,7 +231,7 @@
     $('empty-msg').classList.remove('hidden');
     preview.classList.remove('hidden');
     preview.classList.add('ghost');
-    try { R.toCanvas(R.buildMatrix(GHOST, effectiveEc()), renderOpts(), 720, logoImg, preview); } catch (e) { preview.classList.add('hidden'); }
+    try { var gm = R.buildMatrix(GHOST, effectiveEc()); R.toCanvas(gm, renderOpts(), R.crispWidth(gm, renderOpts(), 720), logoImg, preview); } catch (e) { preview.classList.add('hidden'); }
     setScan(scanKind, scanText);
     setMeta('');
     updateDock();
@@ -254,7 +254,8 @@
     $('empty-msg').classList.add('hidden');
     var wasGhost = preview.classList.contains('ghost');
     preview.classList.remove('hidden', 'ghost');
-    R.toCanvas(lastModel, renderOpts(), 720, logoImg, preview);
+    // the preview's pixel width is picked so its border is exact; on screen it is always the same size
+    R.toCanvas(lastModel, renderOpts(), R.crispWidth(lastModel, renderOpts(), 720), logoImg, preview);
     if (wasGhost) { preview.classList.remove('pop'); void preview.offsetWidth; preview.classList.add('pop'); }
     drawMini();
     stage.dataset.payload = payload;
@@ -303,7 +304,7 @@
   }
   function updateMeta() {
     var m = lastModel, d = state.design, unit = state.output.unit;
-    var mods = m.n + 2 * D.effectiveMargin(d);
+    var mods = m.n + 2 * R.layout(m, renderOpts(), O.pixels(state.output)).margin;
     var minCm = Math.max(2, Math.ceil(mods * 0.05 * 10) / 10);
     var minText = unit === 'in' ? (Math.ceil(minCm / 2.54 * 10) / 10).toFixed(1) + ' in' : minCm.toFixed(1) + ' cm';
     var chars = new TextEncoder().encode(lastPayload).length;
@@ -321,8 +322,8 @@
     if (minC < 3) msgs.push('Low contrast (' + minC.toFixed(1) + ':1). Use a darker code color or lighter background so every phone can read it.');
     if (R.luminance(d.fg) > R.luminance(bg)) msgs.push('Light code on a dark background is "inverted". Many phones read it, but some scanners can\'t.');
     if (d.transparent) msgs.push('Transparent background: place it on a light surface so the code stays readable.');
-    if (d.margin < 1) msgs.push('With no margin the code can be hard to scan if it touches other graphics. Leave at least 1 dot.');
-    var across = lastModel.n + 2 * D.effectiveMargin(d), o = state.output;
+    if (d.margin === 0) msgs.push('With no margin the code can be hard to scan if it touches other graphics.');
+    var o = state.output, across = lastModel.n + 2 * R.layout(lastModel, renderOpts(), O.pixels(o)).margin;
     if (O.tooSmallToPrint(o, across)) msgs.push('Printed at ' + o.size + ' ' + o.unit + ' this code\'s dots are very small. Print it at least ' + O.minPrintWidth(o, across) + ' ' + o.unit + ' wide so phones can read it.');
     // below about 2.5 pixels a dot, an image is too coarse for some scanners to read reliably
     var minPx = Math.ceil(across * 2.5);
@@ -520,14 +521,14 @@
     function dk(r, c) { return r >= 0 && c >= 0 && r < 5 && c < 5 && SAMPLE[r][c]; }
     for (var r = 0; r < 5; r++) for (var c = 0; c < 5; c++) {
       if (!dk(r, c)) continue;
-      d += R.dotPath(style, c * s, r * s, s, { t: dk(r - 1, c), r: dk(r, c + 1), b: dk(r + 1, c), l: dk(r, c - 1) });
+      d += R.dotPath(style, c * s, r * s, s, s, { t: dk(r - 1, c), r: dk(r, c + 1), b: dk(r + 1, c), l: dk(r, c - 1) });
     }
     return '<svg viewBox="-2 -2 44 44"><path d="' + d + '" fill="currentColor"/></svg>';
   }
   function eyeThumb(kind, style) {
-    var c = 6;
-    if (kind === 'frame') return '<svg viewBox="-2 -2 46 46"><path d="' + R.eyeFramePath(style, 0, 0, c, 'tl') + '" fill="currentColor" fill-rule="evenodd"/><path d="' + R.eyeBallPath('square', 0, 0, c, 'tl') + '" fill="currentColor" opacity=".3"/></svg>';
-    return '<svg viewBox="-2 -2 46 46"><path d="' + R.eyeFramePath('square', 0, 0, c, 'tl') + '" fill="currentColor" fill-rule="evenodd" opacity=".3"/><path d="' + R.eyeBallPath(style, 0, 0, c, 'tl') + '" fill="currentColor"/></svg>';
+    var c = 6, g = [0, 6, 12, 18, 24, 30, 36, 42]; // an eye's 8 grid lines
+    if (kind === 'frame') return '<svg viewBox="-2 -2 46 46"><path d="' + R.eyeFramePath(style, g, g, c, 'tl') + '" fill="currentColor" fill-rule="evenodd"/><path d="' + R.eyeBallPath('square', g, g, c, 'tl') + '" fill="currentColor" opacity=".3"/></svg>';
+    return '<svg viewBox="-2 -2 46 46"><path d="' + R.eyeFramePath('square', g, g, c, 'tl') + '" fill="currentColor" fill-rule="evenodd" opacity=".3"/><path d="' + R.eyeBallPath(style, g, g, c, 'tl') + '" fill="currentColor"/></svg>';
   }
   var sampleModel = R.buildMatrix('FreeQR', 'L');
   function svgDataUrl(svg) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
@@ -652,11 +653,7 @@
     $(id).addEventListener('change', function () { setKey(path, $(id).checked); if (after) after(); syncDesignUI(); onColorChange(); });
   }
 
-  // the margin as chosen, and what is drawn when the frame needs more
-  function marginText(d) {
-    var eff = D.effectiveMargin(d);
-    return eff === d.margin ? String(d.margin) : d.margin + ' (' + eff + ' with this frame)';
-  }
+  function marginText(d) { return d.margin + '%'; }
   function syncDesignUI() {
     var d = state.design;
     [['fg', d.fg], ['bg', d.bg], ['grad-c2', d.gradient.c2], ['eye-frame-c', d.eyeColor.frame], ['eye-ball-c', d.eyeColor.ball],

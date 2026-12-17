@@ -18,7 +18,7 @@
 
   /* ---------- limits and catalogue ---------- */
   var LIMITS = {
-    margin: { min: 0, max: 10, dflt: 1 },        // quiet zone, in modules: on a light surface 1 scans as well as the standard 4
+    margin: { min: 0, max: 20, dflt: 4 },        // quiet zone, in % of the code's width on each side (never under 1 dot)
     logoSize: { min: 0.1, max: 0.32, dflt: 0.22 }, // logo width as a share of the code
     angle: { min: 0, max: 360, dflt: 45 },        // linear gradient angle, degrees
     frameText: 40                                 // characters
@@ -143,13 +143,17 @@
   }
 
   // A design saved on this device, by the app version `version` (missing before version 2).
-  // The default margin was 4 before version 2 and 2 before version 3. Almost nobody changed it,
-  // so a saved old default becomes today's default. Share links are left alone: they are a
-  // design someone chose to send.
-  var SAVE_VERSION = 3;
+  // Before version 4 the margin was counted in dots, with a default of 4, then 2, then 1, which
+  // almost nobody changed; those become today's default. Any other number of dots becomes about
+  // the same share of the image. Share links are left alone: they are a design someone chose to send.
+  var SAVE_VERSION = 4;
   function upgradeSaved(raw, version) {
     var d = sanitize(raw);
-    if ((!(version >= 2) && d.margin === 4) || (!(version >= 3) && d.margin === 2)) d.margin = LIMITS.margin.dflt;
+    if (!(version >= 4) && raw && typeof raw.margin === 'number') {
+      var dots = Math.round(raw.margin);
+      var oldDefault = dots === 1 || (!(version >= 3) && dots === 2) || (!(version >= 2) && dots === 4);
+      d.margin = oldDefault ? LIMITS.margin.dflt : Math.min(LIMITS.margin.max, Math.max(0, Math.round(dots * 3.5)));
+    }
     return d;
   }
 
@@ -226,13 +230,13 @@
     return hasLogo(design) ? 'H' : sanitize(design).ec;
   }
 
-  // Frames with a colored border right around the code: a 1-dot gap between that border and
-  // the corner squares can look like an extra ring to a scanner, so they keep at least 2 dots.
+  // The thinnest margin that always scans, in dots: 1, or 2 for frames with a colored border
+  // right around the code, where a 1-dot gap can look like an extra ring to a scanner. A margin
+  // of 0 is the person's explicit choice, except where the frame needs its 2.
   var FRAME_MIN_MARGIN = { bottom: 2, top: 2, outline: 2 };
-  // The margin actually drawn: the person's choice, or more if the frame needs it.
-  function effectiveMargin(design) {
+  function minMargin(design) {
     var d = sanitize(design);
-    return Math.max(d.margin, FRAME_MIN_MARGIN[d.frame.style] || 0);
+    return Math.max(d.margin > 0 ? 1 : 0, FRAME_MIN_MARGIN[d.frame.style] || 0);
   }
 
   // Built-in icons are drawn in the corner color when corners have their own color.
@@ -253,7 +257,10 @@
   // used when clearing dots to follow the logo.
   function renderOptions(design, image) {
     var o = sanitize(design);
-    o.margin = effectiveMargin(o);
+    // the renderer gets the margin as a share of the image, with its minimum in dots
+    o.border = o.margin / 100;
+    o.minMargin = minMargin(o);
+    delete o.margin;
     if (o.logo.kind && image && image.src) {
       o.logo.src = image.src;
       o.logo.aspect = image.aspect > 0 ? image.aspect : 1;
@@ -279,7 +286,7 @@
     withLogoBackgroundRemoved: withLogoBackgroundRemoved,
     hasLogo: hasLogo,
     effectiveEc: effectiveEc,
-    effectiveMargin: effectiveMargin,
+    minMargin: minMargin,
     iconColor: iconColor,
     portable: portable,
     renderOptions: renderOptions

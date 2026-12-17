@@ -56,38 +56,38 @@
       'a' + f(r) + ' ' + f(r) + ' 0 1 0 ' + f(2 * r) + ' 0' +
       'a' + f(r) + ' ' + f(r) + ' 0 1 0 ' + f(-2 * r) + ' 0Z';
   }
-  function diamondPath(x, y, s) {
-    var h = s / 2;
-    return 'M' + f(x + h) + ' ' + f(y) + 'L' + f(x + s) + ' ' + f(y + h) +
-      'L' + f(x + h) + ' ' + f(y + s) + 'L' + f(x) + ' ' + f(y + h) + 'Z';
+  function diamondPath(x, y, w, h) {
+    return 'M' + f(x + w / 2) + ' ' + f(y) + 'L' + f(x + w) + ' ' + f(y + h / 2) +
+      'L' + f(x + w / 2) + ' ' + f(y + h) + 'L' + f(x) + ' ' + f(y + h / 2) + 'Z';
   }
 
   /* ---------- module (dot) shapes ---------- */
-  function dotPath(style, x, y, s, nb) {
+  // A module is w x h: in images, modules sit on whole pixels, so neighbours can differ by a pixel.
+  function dotPath(style, x, y, w, h, nb) {
     // nb = neighbours {t, r, b, l} (true when the neighbour module is dark)
-    var h = s / 2;
+    var s = Math.min(w, h), k = s / 2;
     switch (style) {
       case 'dots':
-        return circlePath(x + h, y + h, s * 0.45);
+        return circlePath(x + w / 2, y + h / 2, s * 0.45);
       case 'small':
-        return rectPath(x + s * 0.12, y + s * 0.12, s * 0.76, s * 0.76);
+        return rectPath(x + w * 0.12, y + h * 0.12, w * 0.76, h * 0.76);
       case 'diamond':
-        return diamondPath(x, y, s);
+        return diamondPath(x, y, w, h);
       case 'rounded':
-        return rectPath(x, y, s, s, [
-          !nb.t && !nb.l ? h : 0, !nb.t && !nb.r ? h : 0,
-          !nb.b && !nb.r ? h : 0, !nb.b && !nb.l ? h : 0
+        return rectPath(x, y, w, h, [
+          !nb.t && !nb.l ? k : 0, !nb.t && !nb.r ? k : 0,
+          !nb.b && !nb.r ? k : 0, !nb.b && !nb.l ? k : 0
         ]);
       case 'classy':
-        return rectPath(x, y, s, s, [
-          !nb.t && !nb.l ? h : 0, 0, !nb.b && !nb.r ? h : 0, 0
+        return rectPath(x, y, w, h, [
+          !nb.t && !nb.l ? k : 0, 0, !nb.b && !nb.r ? k : 0, 0
         ]);
       case 'lines': {
-        var w = s * 0.78, ox = x + (s - w) / 2, r = w / 2;
-        return rectPath(ox, y, w, s, [nb.t ? 0 : r, nb.t ? 0 : r, nb.b ? 0 : r, nb.b ? 0 : r]);
+        var lw = w * 0.78, lx = x + (w - lw) / 2, r = lw / 2;
+        return rectPath(lx, y, lw, h, [nb.t ? 0 : r, nb.t ? 0 : r, nb.b ? 0 : r, nb.b ? 0 : r]);
       }
       default:
-        return rectPath(x, y, s, s);
+        return rectPath(x, y, w, h);
     }
   }
 
@@ -101,35 +101,37 @@
     return a;
   }
 
-  function eyeFramePath(style, x, y, c, which) {
-    var o = 7 * c, i = 5 * c;
+  // An eye spans 7 modules; gx and gy are its 8 grid lines across and down.
+  function eyeFramePath(style, gx, gy, c, which) {
+    var x = gx[0], y = gy[0], w = gx[7] - x, h = gy[7] - y;
+    var ix = gx[1], iy = gy[1], iw = gx[6] - ix, ih = gy[6] - iy;
     switch (style) {
       case 'rounded':
-        return rectPath(x, y, o, o, radii(c * 2.4)) + rectPath(x + c, y + c, i, i, radii(c * 1.4));
+        return rectPath(x, y, w, h, radii(c * 2.4)) + rectPath(ix, iy, iw, ih, radii(c * 1.4));
       case 'circle':
-        return circlePath(x + o / 2, y + o / 2, o / 2) + circlePath(x + o / 2, y + o / 2, i / 2);
+        return circlePath(x + w / 2, y + h / 2, Math.min(w, h) / 2) + circlePath(x + w / 2, y + h / 2, Math.min(iw, ih) / 2);
       case 'leaf': {
         var k = innerCorner(which);
-        return rectPath(x, y, o, o, radii(c * 2.8, k)) + rectPath(x + c, y + c, i, i, radii(c * 1.8, k));
+        return rectPath(x, y, w, h, radii(c * 2.8, k)) + rectPath(ix, iy, iw, ih, radii(c * 1.8, k));
       }
       case 'soft':
-        return rectPath(x, y, o, o, radii(c * 1.2)) + rectPath(x + c, y + c, i, i, radii(c * 0.5));
+        return rectPath(x, y, w, h, radii(c * 1.2)) + rectPath(ix, iy, iw, ih, radii(c * 0.5));
       default:
-        return rectPath(x, y, o, o) + rectPath(x + c, y + c, i, i);
+        return rectPath(x, y, w, h) + rectPath(ix, iy, iw, ih);
     }
   }
 
-  function eyeBallPath(style, x, y, c, which) {
-    var s = 3 * c, bx = x + 2 * c, by = y + 2 * c;
+  function eyeBallPath(style, gx, gy, c, which) {
+    var bx = gx[2], by = gy[2], w = gx[5] - bx, h = gy[5] - by;
     switch (style) {
       case 'rounded':
-        return rectPath(bx, by, s, s, radii(c * 0.9));
+        return rectPath(bx, by, w, h, radii(c * 0.9));
       case 'circle':
-        return circlePath(bx + s / 2, by + s / 2, s / 2);
+        return circlePath(bx + w / 2, by + h / 2, Math.min(w, h) / 2);
       case 'leaf':
-        return rectPath(bx, by, s, s, radii(c * 1.3, innerCorner(which)));
+        return rectPath(bx, by, w, h, radii(c * 1.3, innerCorner(which)));
       default:
-        return rectPath(bx, by, s, s);
+        return rectPath(bx, by, w, h);
     }
   }
 
@@ -155,21 +157,50 @@
     if (fs === 'outline') band = { x: 0, y: bw + W, w: T, h: H - W - 2 * bw };
     if (fs === 'pill') { qx = 0; qy = 0; band = { x: 0, y: W, w: T, h: H - W }; }
     if (fs === 'none') { qx = 0; qy = 0; }
-    var margin = Math.max(0, opts.margin == null ? LIMITS.margin.dflt : +opts.margin);
-    var cell = W / (model.n + 2 * margin);
-    // Whole-pixel modules: a module 2.4 px wide gets blurry, part-grey edges that scanners
-    // misread in small images. Rounding it down to whole pixels (and putting the leftover
-    // pixels into the quiet zone) keeps every edge sharp, as long as the code shrinks by at
-    // most a fifth. Big images barely change; vector output stays exact either way.
-    var whole = Math.floor(cell);
-    if (margin > 0 && whole >= 2 && whole / cell >= 0.8) cell = whole; // with no quiet zone there is nowhere to put the leftover
+    // The quiet zone: either a share of the image (opts.border, so it looks the same for any
+    // link) but never thinner than opts.minMargin dots, or a number of dots (opts.margin).
+    var n = model.n, margin, cell, minM = Math.max(0, +opts.minMargin || 0);
+    if (opts.border != null) {
+      var b = Math.min(0.3, Math.max(0, +opts.border || 0));
+      margin = b * n / (1 - 2 * b);
+      if (margin < minM) margin = minM;
+    } else margin = Math.max(0, opts.margin == null ? 4 : +opts.margin);
+    cell = W / (n + 2 * margin);
+    // Whole-pixel modules: scanners misread modules with part-grey edges (even at 13.5 px), or
+    // modules of uneven widths, so every module gets the same whole number of pixels and the
+    // leftover pixels go into the quiet zone. With the border as a share of the image, the
+    // module is rounded up or down, whichever keeps the border closest to its size, without
+    // going more than a fifth under its minimum: within a quarter pixel per dot of exact.
+    // A code never shrinks by more than a fifth for it; vector output stays exact either way.
+    if (margin > 0) {
+      var target = margin * cell, floorOnly = opts.border == null, pick = 0, best = Infinity;
+      var lo = Math.floor(cell + 1e-9), hi = floorOnly ? lo : Math.ceil(cell - 1e-9);
+      for (var c = lo; c <= hi; c++) {
+        var bd = (W - n * c) / 2;
+        if (c < 2 || c / cell < 0.8 || bd < 0 || (!floorOnly && bd < 0.8 * minM * c - 1e-9)) continue;
+        if (Math.abs(bd - target) < best) { best = Math.abs(bd - target); pick = c; }
+      }
+      if (pick) cell = pick; // with no quiet zone there is nowhere to put the leftover
+    }
     var ox = qx + (W - model.n * cell) / 2, oy = qy + (W - model.n * cell) / 2;
-    if (cell === whole) { ox = Math.round(ox); oy = Math.round(oy); }
+    if (Number.isInteger(cell)) { ox = Math.round(ox); oy = Math.round(oy); }
     return {
       frame: fs, T: T, H: H, W: W, bw: bw, qx: qx, qy: qy, band: band,
-      margin: margin, cell: cell,
+      margin: margin, cell: cell, n: n,
       ox: ox, oy: oy
     };
+  }
+
+  // A width near `about` at which the border is exactly its share and every module lands on
+  // whole pixels: for the preview, whose size on screen doesn't depend on its pixel width.
+  function crispWidth(model, opts, about) {
+    var F = FRAME[(opts.frame && FRAME[opts.frame.style]) ? opts.frame.style : 'none'];
+    var span = model.n + 2 * Math.max(0, opts.margin == null ? 4 : +opts.margin); // modules across
+    if (opts.border != null) {
+      var b = Math.min(0.3, Math.max(0, +opts.border || 0));
+      span = Math.max(model.n / (1 - 2 * b), model.n + 2 * Math.max(0, +opts.minMargin || 0));
+    }
+    return Math.max(2, Math.round(about / F.wf / span)) * span * F.wf;
   }
 
   var LOGO_SPAN = 0.6;
@@ -184,9 +215,12 @@
     // thin strip. It never spans more than LOGO_SPAN of the code, and with its cleared gap it
     // stays inside the timing lines 7 dots in from the edges, which small codes need to scan.
     var aspect = opts.logo.aspect > 0 ? opts.logo.aspect : 1, side = area * size, pad = L.cell * 0.6;
-    var span = Math.min(area * LOGO_SPAN, (model.n - 14) * L.cell - 2 * pad), a = Math.max(aspect, 1 / aspect), budget = (side + 2 * pad) * (side + 2 * pad) / (1 + WIDE_COST * (a - 1));
-    // the long side is a times the short one: solve (a*t + 2*pad) * (t + 2*pad) = budget for t
-    var B = 2 * pad * (a + 1), C = 4 * pad * pad - budget;
+    var span = Math.min(area * LOGO_SPAN, (model.n - 14) * L.cell - 2 * pad), a = Math.max(aspect, 1 / aspect);
+    var gap = area * 0.02, budget = (side + 2 * gap) * (side + 2 * gap) / (1 + WIDE_COST * (a - 1));
+    // the long side is a times the short one: solve (a*t + 2*gap) * (t + 2*gap) = budget for t.
+    // gap stands for the cleared gap as a share of the code (about 0.6 dot), so the logo's share
+    // of the code doesn't change with the number of dots.
+    var B = 2 * gap * (a + 1), C = 4 * gap * gap - budget;
     var t = (-B + Math.sqrt(B * B - 4 * a * C)) / (2 * a);
     var w = aspect >= 1 ? a * t : t, h = aspect >= 1 ? t : a * t;
     if (w > span) { w = span; h = w / aspect; }
@@ -210,9 +244,21 @@
   }
 
   /* ---------- geometry ---------- */
-  function geometry(model, opts, outWidth) {
+  // The lines between modules: in images, on whole pixels wherever modules are a whole number
+  // of pixels (almost always, see layout); vector output keeps the exact lines.
+  function grid(L, crisp) {
+    crisp = crisp && Number.isInteger(L.cell);
+    var gx = [], gy = [];
+    for (var i = 0; i <= L.n; i++) {
+      gx.push(crisp ? Math.round(L.ox + i * L.cell) : L.ox + i * L.cell);
+      gy.push(crisp ? Math.round(L.oy + i * L.cell) : L.oy + i * L.cell);
+    }
+    return { x: gx, y: gy };
+  }
+
+  function geometry(model, opts, outWidth, crisp) {
     var L = layout(model, opts, outWidth);
-    var n = model.n, m = model.matrix, c = L.cell;
+    var n = model.n, m = model.matrix, c = L.cell, g = grid(L, crisp);
     var logo = logoBox(model, opts, L);
     var mode = !logo ? 'none' : opts.logo.clear === false || opts.logo.clear === 'none' ? 'none' : opts.logo.clear === 'shape' ? 'shape' : 'box';
     var clear = mode !== 'none' ? {
@@ -240,7 +286,7 @@
     for (var r = 0; r < n; r++) {
       for (var cc = 0; cc < n; cc++) {
         if (!dark(r, cc)) continue;
-        dots.push(dotPath(style, L.ox + cc * c, L.oy + r * c, c, {
+        dots.push(dotPath(style, g.x[cc], g.y[r], g.x[cc + 1] - g.x[cc], g.y[r + 1] - g.y[r], {
           t: dark(r - 1, cc), r: dark(r, cc + 1), b: dark(r + 1, cc), l: dark(r, cc - 1)
         }));
       }
@@ -248,9 +294,9 @@
     var eyes = [['tl', 0, 0], ['tr', 0, n - 7], ['bl', n - 7, 0]];
     var frames = '', balls = '';
     eyes.forEach(function (e) {
-      var x = L.ox + e[2] * c, y = L.oy + e[1] * c;
-      frames += eyeFramePath(opts.eyeFrame || 'square', x, y, c, e[0]);
-      balls += eyeBallPath(opts.eyeBall || 'square', x, y, c, e[0]);
+      var gx = g.x.slice(e[2], e[2] + 8), gy = g.y.slice(e[1], e[1] + 8);
+      frames += eyeFramePath(opts.eyeFrame || 'square', gx, gy, c, e[0]);
+      balls += eyeBallPath(opts.eyeBall || 'square', gx, gy, c, e[0]);
     });
     return { L: L, dots: dots.join(''), frames: frames, balls: balls, logo: logo, clear: clear };
   }
@@ -362,7 +408,7 @@
 
   /* ---------- Canvas ---------- */
   function toCanvas(model, opts, outWidth, logoImg, canvas) {
-    var G = geometry(model, opts, outWidth), L = G.L;
+    var G = geometry(model, opts, outWidth, 'canvas'), L = G.L;
     canvas = canvas || document.createElement('canvas');
     canvas.width = Math.round(L.T);
     canvas.height = Math.round(L.H);
@@ -440,6 +486,8 @@
     toSVG: toSVG,
     toCanvas: toCanvas,
     layout: layout,
+    grid: grid,
+    crispWidth: crispWidth,
     dotPath: dotPath,
     eyeFramePath: eyeFramePath,
     eyeBallPath: eyeBallPath,

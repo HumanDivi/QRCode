@@ -47,10 +47,20 @@ To host it for free, enable GitHub Pages for the repository (Settings > Pages > 
 
 ## Tests
 
-The tests use Node's built-in runner, with nothing to install (Node 18 or newer):
+The fast tests use Node's built-in runner, with nothing to install (Node 18 or newer):
 
 ```sh
 npm test
+```
+
+They cover the rules of each module, and that what a person sees stays put when only the link changes: the border, where the code sits and how big the logo is, at every frame and size (`tests/consistency.test.js`).
+
+The browser tests use the app the way a person would, in Chromium: they fill in every kind of code, try every style, frame and kind of logo, download the files and read them back with ZXing, and measure the border in the preview and in downloads. Run them before every release:
+
+```sh
+npm install
+npx playwright install chromium   # once
+npm run test:browser              # or npm run test:all for both
 ```
 
 ## Project layout
@@ -66,7 +76,7 @@ npm test
 | `js/logo.js` | The Logo image module: finds a logo's background, removes a solid one, and traces the logo's outline for clearing dots. Works on plain pixel data, no DOM. |
 | `js/app.js` | UI state, live preview, test scan, downloads, share links, history, bulk |
 | `js/pwa.js`, `sw.js`, `manifest.webmanifest` | Install button, offline cache and app manifest |
-| `tests/` | Node tests (`npm test`) |
+| `tests/` | Node tests (`npm test`); `tests/browser/` has the browser tests (`npm run test:browser`) |
 | `GLOSSARY.md` | The words this codebase uses for its concepts |
 | `vendor/` | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) for encoding and [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0) for the test scan |
 
